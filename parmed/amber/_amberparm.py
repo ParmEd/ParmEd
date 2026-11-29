@@ -14,7 +14,7 @@ from .. import unit as u
 from ..constants import PrmtopPointers, TRUNCATED_OCTAHEDRON_ANGLE, RAD_TO_DEG, SMALL, DEG_TO_RAD
 from ..exceptions import AmberError, AmberWarning, MoleculeError, ParameterError
 from ..geometry import box_lengths_and_angles_to_vectors
-from ..periodic_table import AtomicNum, element_by_mass
+from ..periodic_table import AtomicNum, Mass, element_by_mass
 from ..residue import ALLION_NAMES, SOLVENT_NAMES
 from ..structure import Structure, needs_openmm
 from ..topologyobjects import (Angle, AngleType, Atom, AtomList, AtomType,
@@ -30,6 +30,10 @@ try:
     from openmm import app
 except ImportError:
     mm = app = None
+
+# Heaviest mass (amu) still read as a hydrogen when inferring elements from
+# masses: covers hydrogen mass repartitioning, which uses up to ~4 amu
+_MAX_HYDROGEN_MASS = 4.5
 
 class AmberParm(AmberFormat, Structure):
     """
@@ -487,6 +491,65 @@ class AmberParm(AmberFormat, Structure):
 
     #===================================================
 
+    def _atomic_numbers_from_masses(self):
+        """
+        Infers the atomic number of every atom from its mass, for topologies
+        that do not store them (no ATOMIC_NUMBER section, or -1 entries).
+
+        Hydrogen mass repartitioning (HMR) moves mass from heavy atoms onto
+        their hydrogens, so the masses alone would turn H into He and, e.g.,
+        water O into C. BONDS_INC_HYDROGEN lists every bond to a hydrogen, so
+        one atom of each of those bonds is taken as a hydrogen (the one with a
+        single bond, or else the lighter one). The mass a hydrogen carries
+        beyond that of a normal hydrogen is added back to its heavy partner
+        when the restored mass matches an element more closely than the
+        stored one (this leaves deuterated groups alone).
+        """
+        mass = [float(m) for m in self.parm_data['MASS']]
+
+        def atom_pairs(flag):
+            data = self.parm_data.get(flag, [])
+            return [(i // 3, j // 3) for i, j in zip(data[0::3], data[1::3])]
+
+        bonds_h = atom_pairs('BONDS_INC_HYDROGEN')
+        # Number of bonds of each atom, leaving out H-H bonds (rigid water),
+        # so that every hydrogen has exactly one bond
+        degree = [0] * len(mass)
+        heavy_bonds = atom_pairs('BONDS_WITHOUT_HYDROGEN')
+        for i, j in heavy_bonds + [b for b in bonds_h if mass[b[0]] != mass[b[1]]]:
+            degree[i] += 1
+            degree[j] += 1
+        moved = [0.0] * len(mass)
+        hydrogens = set()
+        for i, j in bonds_h:
+            if mass[i] == mass[j]:
+                # Bond between two hydrogens (e.g. rigid water)
+                hydrogens.update(k for k in (i, j) if 0 < mass[k] < _MAX_HYDROGEN_MASS)
+                continue
+            if (degree[i] == 1) != (degree[j] == 1):
+                light, heavy = (i, j) if degree[i] == 1 else (j, i)
+            else:
+                light, heavy = (i, j) if mass[i] < mass[j] else (j, i)
+            if not 0 < mass[light] < _MAX_HYDROGEN_MASS:
+                continue
+            hydrogens.add(light)
+            moved[heavy] += mass[light] - Mass['H']
+
+        def element(m, extra):
+            # Give the moved mass back only if that matches an element better,
+            # so that deuterated (not repartitioned) atoms keep their element
+            best = element_by_mass(m)
+            if extra:
+                restored = element_by_mass(m + extra)
+                if abs(Mass[restored] - m - extra) < abs(Mass[best] - m):
+                    best = restored
+            return AtomicNum[best]
+
+        return [1 if k in hydrogens else element(m, moved[k])
+                for k, m in enumerate(mass)]
+
+    #===================================================
+
     def load_atom_info(self):
         """
         Loads atom properties into the atoms that have been loaded. If any
@@ -514,7 +577,7 @@ class AmberParm(AmberFormat, Structure):
             atnum = self.parm_data['ATOMIC_NUMBER']
             replace_atnum = True
         except KeyError:
-            atnum = [AtomicNum[element_by_mass(m)] for m in mass]
+            atnum = self._atomic_numbers_from_masses()
             replace_atnum = False
         try:
             occu = self.parm_data['ATOM_OCCUPANCY']
@@ -528,6 +591,7 @@ class AmberParm(AmberFormat, Structure):
             anum = self.parm_data['ATOM_NUMBER']
         except KeyError:
             anum = [-1 for atom in self.atoms]
+        mass_atnum = None
         for i, atom in enumerate(self.atoms):
             atom.name = anam[i]
             atom.charge = chg[i]
@@ -541,7 +605,9 @@ class AmberParm(AmberFormat, Structure):
             atom.screen = screen[i]
             if replace_atnum or atom.atomic_number == 0:
                 if atnum[i] == -1:
-                    atom.atomic_number = AtomicNum[element_by_mass(mass[i])]
+                    if mass_atnum is None:
+                        mass_atnum = self._atomic_numbers_from_masses()
+                    atom.atomic_number = mass_atnum[i]
                 else:
                     atom.atomic_number = atnum[i]
             atom.atom_type = AtomType(atyp[i], None, mass[i], atnum[i])
