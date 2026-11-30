@@ -324,8 +324,8 @@ class TitratableResidueList(list):
         self.resstates = statelist
 
     def sort(self):
-        """ Sorts by residue number """
-        order = sorted(range(len(self)), key=self.residue_nums.__getitem__)
+        """ Sorts by first atom, then by residue number """
+        order = sorted(range(len(self)), key=lambda i: (self.first_atoms[i], self.residue_nums[i]))
         self[:] = [self[i] for i in order]
         self.first_atoms = [self.first_atoms[i] for i in order]
         self.residue_nums = [self.residue_nums[i] for i in order]
