@@ -325,9 +325,11 @@ class TitratableResidueList(list):
 
     def sort(self):
         """ Sorts by residue number """
-        atoms_residues = sorted(list(zip(self.first_atoms, self.residue_nums)))
-        self.first_atoms = [atom_residue[0] for atom_residue in atoms_residues]
-        self.residue_nums = [atom_residue[1] for atom_residue in atoms_residues]
+        order = sorted(range(len(self)), key=self.residue_nums.__getitem__)
+        self[:] = [self[i] for i in order]
+        self.first_atoms = [self.first_atoms[i] for i in order]
+        self.residue_nums = [self.residue_nums[i] for i in order]
+        self.resstates = [self.resstates[i] for i in order]
 
     def write_cpin(self, output, igb=2, intdiel=1.0, oldfmt=False, typ="ph", coions=False):
         """ Writes the CPIN file based on the titrated residues """
