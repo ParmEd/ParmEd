@@ -1102,6 +1102,24 @@ class TestFileWriting(TestCharmmBase):
         cpsf.write_psf(fn)
         cpsf2 = psf.CharmmPsfFile(fn)
 
+    def test_write_psf_insertion_code(self):
+        for ext in (False, True):
+            for xplor in (False, True):
+                with self.subTest(ext=ext, xplor=xplor):
+                    structure = pmd.Structure()
+                    structure.flags = (['EXT'] if ext else []) + (['XPLOR'] if xplor else [])
+                    for inscode in ('', 'A'):
+                        atom = Atom(name='CA', type='CT1' if xplor else 1, mass=12)
+                        structure.add_atom(atom, 'ALA', 221, inscode=inscode, segid='A')
+
+                    fn = self.get_fn('insertion_code.psf', written=True)
+                    structure.save(fn, format='psf', overwrite=True)
+                    written = load_file(fn)
+                    self.assertEqual(
+                        [(res.number, res.insertion_code) for res in written.residues],
+                        [(221, ''), (221, 'A')],
+                    )
+
     def _run_lp_test(self, filename: str, n_lps: int):
         """ Test writing PSF files with 4-particle lone pairs """
         cpsf = psf.CharmmPsfFile(get_fn(filename))

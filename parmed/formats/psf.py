@@ -100,12 +100,12 @@ class PSFFile(metaclass=FileFormatType):
 
         # Assign the formats we need to write with
         if ext:
-            atmfmt1 = ('%10d %-8s %-8i %-8s %-8s %6d %10.6f %13.4f' + 11*' ')
-            atmfmt2 = ('%10d %-8s %-8i %-8s %-8s %-6s %10.6f %13.4f' + 11*' ')
+            atmfmt1 = ('%10d %-8s %-8s %-8s %-8s %6d %10.6f %13.4f' + 11*' ')
+            atmfmt2 = ('%10d %-8s %-8s %-8s %-8s %-6s %10.6f %13.4f' + 11*' ')
             intfmt = '%10d' # For pointers
         else:
-            atmfmt1 = ('%8d %-4s %-4i %-4s %-4s %4d %10.6f %13.4f' + 11*' ')
-            atmfmt2 = ('%8d %-4s %-4i %-4s %-4s %-4s %10.6f %13.4f' + 11*' ')
+            atmfmt1 = ('%8d %-4s %-4s %-4s %-4s %4d %10.6f %13.4f' + 11*' ')
+            atmfmt2 = ('%8d %-4s %-4s %-4s %-4s %-4s %10.6f %13.4f' + 11*' ')
             intfmt = '%8d' # For pointers
 
         # Now print the header then the title
@@ -136,7 +136,8 @@ class PSFFile(metaclass=FileFormatType):
             else:
                 fmt = atmfmt1
             segid = atom.residue.segid or 'SYS'
-            atmstr = fmt % (i+1, segid, atom.residue.number+add,
+            resid = '%i%s' % (atom.residue.number + add, atom.residue.insertion_code)
+            atmstr = fmt % (i+1, segid, resid,
                             atom.residue.name, atom.name, typ,
                             atom.charge, atom.mass)
             if hasattr(atom, 'props'):
