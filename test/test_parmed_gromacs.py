@@ -12,7 +12,7 @@ from io import StringIO
 import numpy as np
 
 from parmed import (load_file, Structure, ExtraPoint, DihedralTypeList, Atom,
-                    ParameterSet, Bond, NonbondedException, DihedralType,
+                    ParameterSet, Bond, NonbondedException, Dihedral, DihedralType,
                     RBTorsionType, Improper, Cmap, UreyBradley, BondType,
                     UnassignedAtomType, NonbondedExceptionType, NoUreyBradley)
 from parmed.charmm import CharmmParameterSet
@@ -20,7 +20,7 @@ from parmed.exceptions import GromacsWarning, GromacsError, ParameterError
 from parmed.gromacs import GromacsTopologyFile, GromacsGroFile
 from parmed.gromacs._gromacsfile import GromacsFile
 from parmed import gromacs as gmx, periodic_table
-from parmed.topologyobjects import UnassignedAtomType
+from parmed.topologyobjects import AtomType, UnassignedAtomType
 from utils import (get_fn, diff_files, get_saved_fn, FileIOTestCase, HAS_GROMACS,
                    create_random_structure)
 import utils
@@ -805,6 +805,51 @@ class TestGromacsTop(FileIOTestCase):
             defaults[5] = 0
         
     _equal_atoms = utils.equal_atoms
+
+
+class TestGromacsConversion(FileIOTestCase):
+
+    @staticmethod
+    def _chain(scnb_values):
+        struct = Structure()
+        carbon = AtomType('C', 1, 12.01, 6)
+        carbon.set_lj_params(0.1, 1.9)
+        for i in range(5):
+            atom = Atom(name=f'C{i+1}', type='C', mass=carbon.mass, atomic_number=6)
+            atom.atom_type = carbon
+            struct.add_atom(atom, 'LIG', 1)
+        bond_type = BondType(100, 1.5)
+        struct.bond_types.append(bond_type)
+        struct.bond_types.claim()
+        for a1, a2 in zip(struct.atoms, struct.atoms[1:]):
+            struct.bonds.append(Bond(a1, a2, type=bond_type))
+        for i, scnb in enumerate(scnb_values):
+            dihedral_type = DihedralType(1.0, 3, 0.0, scee=1.2, scnb=scnb)
+            struct.dihedral_types.append(dihedral_type)
+            struct.dihedrals.append(Dihedral(*struct.atoms[i:i+4], type=dihedral_type))
+        struct.dihedral_types.claim()
+        return struct
+
+    def test_save_amber_with_mixed_lj_scaling(self):
+        struct = self._chain((2.0, 4.0))
+        parm7 = self.get_fn('mixed_lj.parm7', written=True)
+        struct.save(parm7)
+        amber = load_file(parm7)
+        top = self.get_fn('mixed_lj.top', written=True)
+        with self.assertRaisesRegex(GromacsError, 'mixed 1-4 scaling'):
+            amber.save(top)
+        self.assertFalse(os.path.exists(top))
+
+    def test_copy_ignores_lj_scaling_for_excluded_dihedral_term(self):
+        struct = self._chain((2.0, 2.0))
+        ignored_type = DihedralType(1.0, 2, 0.0, scee=1.2, scnb=4.0)
+        struct.dihedral_types.append(ignored_type)
+        struct.dihedral_types.claim()
+        struct.dihedrals.append(Dihedral(*struct.atoms[:4], ignore_end=True,
+                                         type=ignored_type))
+        top = GromacsTopologyFile.from_structure(struct, copy=True)
+        self.assertEqual(top.defaults.fudgeLJ, 0.5)
+
 
 @unittest.skipUnless(HAS_GROMACS, "Cannot run GROMACS tests without Gromacs")
 class TestGromacsMissingParameters(FileIOTestCase):
