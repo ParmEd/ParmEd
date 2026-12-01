@@ -361,13 +361,6 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
         elif xyz is not None or box is not None:
             raise ValueError('Cannot provide coordinates/box and NOT a top')
 
-    def copy(self, cls, split_dihedrals=False):
-        """ Copy the structure and retain native defaults in a GROMACS copy. """
-        copied = super().copy(cls, split_dihedrals=split_dihedrals)
-        if isinstance(copied, GromacsTopologyFile):
-            copied.defaults = copy.copy(self.defaults)
-        return copied
-
     #===================================================
 
     def read(self, fname, defines=None, parametrize=True):
@@ -1090,8 +1083,11 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
                         pairtype.usigma.value_in_unit(u.nanometers),
                         pairtype.uepsilon.value_in_unit(u.kilojoules_per_mole),
                     )
-                elif self.defaults.gen_pairs == 'no':
-                    raise ParameterError('Not all pair parameters can be found')
+                elif pair.gromacs_pair_params or self.defaults.gen_pairs == 'no':
+                    raise ParameterError(
+                        'No matching [ pairtypes ] entry for GROMACS pair function 2. '
+                        'Supply all five parameters.'
+                    )
                 continue
             ordinary_pairs.add(atom_pair)
             if pair.type is not None: continue
@@ -1366,9 +1362,16 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
         ValueError if the same molecule number appears in multiple combine lists
         TypeError if the dest input cannot be parsed
         ValueError if the combine, parameters, or molfile input cannot be parsed
+        ParameterError if a function-2 pair has unresolved partial parameters
         """
         import parmed.gromacs as gmx
         from .. import __version__
+        if any(pair.funct == 2 and len(pair.gromacs_pair_params) not in (0, 5)
+               for pair in self.adjusts):
+            raise ParameterError(
+                'GROMACS pair function 2 requires zero or five parameters on write. '
+                'Parametrize the topology or supply all five parameters.'
+            )
         own_handle = False
         fname = ''
         params = ParameterSet.from_structure(self, allow_unequal_duplicates=True)

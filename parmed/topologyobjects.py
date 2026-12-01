@@ -4910,9 +4910,10 @@ class NonbondedException:
         interactions between these two atoms should work
     funct : int
         The GROMACS pair function number, defaulting to 1.
-    gromacs_pair_params : tuple of float
+    gromacs_pair_params : iterable of float
         For function 2, the native GROMACS parameters in file order. This can
-        contain all five values, just fudgeQQ, or no values to use defaults.
+        contain all five values, just fudgeQQ with a matching pair type, or no
+        values to use defaults.
 
     Notes
     -----
@@ -4926,7 +4927,7 @@ class NonbondedException:
         self.atom2 = atom2
         self.type = type
         self.funct = funct
-        self.gromacs_pair_params = gromacs_pair_params
+        self.gromacs_pair_params = tuple(gromacs_pair_params)
 
     def __contains__(self, thing):
         return thing is self.atom1 or thing is self.atom2

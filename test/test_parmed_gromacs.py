@@ -1205,15 +1205,51 @@ MOL 2
         topology += self.molecule.format(name='MOL2', pair_params='0.6 0.2 -0.2 0 1e-9')
         top = GromacsTopologyFile(StringIO(topology))
         expected = [(0.6, 0.1, -0.2, 0, 1e-9), (0.6, 0.2, -0.2, 0, 1e-9)]
-        for structure in (top, copy.copy(top), pickle.loads(pickle.dumps(top))):
+        for structure in (top, top[:], copy.copy(top), top.copy(Structure),
+                          pickle.loads(pickle.dumps(top))):
             with self.subTest(structure=structure):
                 out = StringIO()
                 structure.save(out, format='gromacs')
                 out.seek(0)
                 reread = GromacsTopologyFile(out)
-                self.assertEqual(reread.defaults.comb_rule, 1)
+                self.assertEqual(reread.defaults, top.defaults)
                 self.assertEqual([pair.gromacs_pair_params for pair in reread.adjusts
                                   if pair.funct == 2], expected)
+
+    def test_combine_molecules_with_function_2_pairs(self):
+        topology = self.header.format(comb_rule=2, gen_pairs='yes')
+        topology += self.molecule.format(name='MOL1', pair_params=self.explicit)
+        topology += self.molecule.format(name='MOL2', pair_params='0.7 0.2 -0.3 0.32 0.15')
+        topology += '[ system ]\nMixed pairs\n[ molecules ]\nMOL1 2\nMOL2 1\n'
+        top = GromacsTopologyFile(StringIO(topology))
+        for combine in ('all', [[0, 1, 2]]):
+            with self.subTest(combine=combine):
+                out = StringIO()
+                top.write(out, combine=combine)
+                out.seek(0)
+                reread = GromacsTopologyFile(out)
+                self.assertEqual(len(reread.molecules), 1)
+                self.assertEqual(
+                    [(pair.atom1.idx, pair.atom2.idx, pair.funct, pair.gromacs_pair_params)
+                     for pair in reread.adjusts],
+                    [(pair.atom1.idx, pair.atom2.idx, pair.funct, pair.gromacs_pair_params)
+                     for pair in top.adjusts],
+                )
+
+    def test_round_trip_list_of_pair_parameters(self):
+        topology = self.header.format(comb_rule=2, gen_pairs='yes')
+        topology += self.molecule.format(name='MOL', pair_params=self.explicit)
+        top = GromacsTopologyFile(StringIO(topology))
+        pair = top.adjusts[0]
+        params = list(pair.gromacs_pair_params)
+        top.adjusts[0] = NonbondedException(pair.atom1, pair.atom2, funct=2,
+                                           gromacs_pair_params=params)
+        params[0] = 1.0
+        out = StringIO()
+        top.write(out)
+        out.seek(0)
+        reread = GromacsTopologyFile(out)
+        self.assertEqual(reread.adjusts[0].gromacs_pair_params, pair.gromacs_pair_params)
 
     def test_pair_between_atoms_without_bonds(self):
         topology = self.header.format(comb_rule=2, gen_pairs='no') + self.pairtypes
@@ -1251,6 +1287,31 @@ MOL 3
             reread = GromacsTopologyFile(out)
         self.assertEqual(reread.adjusts[0].funct, 2)
         self.assertEqual(reread.adjusts[0].gromacs_pair_params, ())
+
+    def test_pair_rejects_incorrect_parameter_count(self):
+        topology = self.header.format(comb_rule=2, gen_pairs='yes')
+        topology += self.molecule.format(name='MOL', pair_params='0.625 -0.25')
+        with self.assertRaisesRegex(GromacsError, 'Pair function 2 requires'):
+            GromacsTopologyFile(StringIO(topology))
+
+    def test_pair_parameters_require_pairtypes(self):
+        for gen_pairs, pair_params in (('no', ''), ('no', '0.625'), ('yes', '0.625')):
+            with self.subTest(gen_pairs=gen_pairs, pair_params=pair_params):
+                topology = self.header.format(comb_rule=2, gen_pairs=gen_pairs)
+                topology += self.molecule.format(name='MOL', pair_params=pair_params).replace(
+                    '2 5 1\n', '2 5 1 0.25 0.15\n',
+                )
+                with self.assertRaisesRegex(ParameterError, 'pair function 2'):
+                    GromacsTopologyFile(StringIO(topology))
+
+    def test_write_rejects_unresolved_pair_parameters(self):
+        topology = self.header.format(comb_rule=2, gen_pairs='yes')
+        topology += self.molecule.format(name='MOL', pair_params='0.625')
+        top = GromacsTopologyFile(StringIO(topology), parametrize=False)
+        out = StringIO()
+        with self.assertRaisesRegex(ParameterError, 'pair function 2'):
+            top.write(out)
+        self.assertEqual(out.getvalue(), '')
 
     def test_unsupported_conversions(self):
         topology = self.header.format(comb_rule=2, gen_pairs='yes')
