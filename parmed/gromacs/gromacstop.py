@@ -316,8 +316,8 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
         """
         with closing(genopen(filename)) as f:
             for line in f:
-                if line.startswith(';'):
-                    line = line[:line.index(';')]
+                if line.lstrip().startswith(';'):
+                    continue
                 if not line.strip(): continue
                 if line.startswith('#'):
                     if line.startswith('#if'): continue
