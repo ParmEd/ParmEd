@@ -57,7 +57,8 @@ class PSFFile(metaclass=FileFormatType):
     @staticmethod
     def write(struct, dest, vmd=False):
         """
-        Writes a PSF file from the stored molecule
+        Writes a PSF file from the stored molecule. Uses extended format if a
+        residue identifier with an insertion code would overflow the standard field.
 
         Parameters
         ----------
@@ -92,6 +93,13 @@ class PSFFile(metaclass=FileFormatType):
                     break
             else:
                 xplor = False
+        add = 0 if struct.residues[0].number > 0 else 1-struct.residues[0].number
+        if not ext:
+            ext = any(
+                residue.insertion_code and
+                len('%i%s' % (residue.number + add, residue.insertion_code)) > 4
+                for residue in struct.residues
+            )
         own_handle = False
         # Index the atoms and residues TODO delete
         if isinstance(dest, str):
@@ -100,18 +108,21 @@ class PSFFile(metaclass=FileFormatType):
 
         # Assign the formats we need to write with
         if ext:
-            atmfmt1 = ('%10d %-8s %-8i %-8s %-8s %6d %10.6f %13.4f' + 11*' ')
-            atmfmt2 = ('%10d %-8s %-8i %-8s %-8s %-6s %10.6f %13.4f' + 11*' ')
+            atmfmt1 = ('%10d %-8s %-8s %-8s %-8s %6d %10.6f %13.4f' + 11*' ')
+            atmfmt2 = ('%10d %-8s %-8s %-8s %-8s %-6s %10.6f %13.4f' + 11*' ')
             intfmt = '%10d' # For pointers
         else:
-            atmfmt1 = ('%8d %-4s %-4i %-4s %-4s %4d %10.6f %13.4f' + 11*' ')
-            atmfmt2 = ('%8d %-4s %-4i %-4s %-4s %-4s %10.6f %13.4f' + 11*' ')
+            atmfmt1 = ('%8d %-4s %-4s %-4s %-4s %4d %10.6f %13.4f' + 11*' ')
+            atmfmt2 = ('%8d %-4s %-4s %-4s %-4s %-4s %10.6f %13.4f' + 11*' ')
             intfmt = '%8d' # For pointers
 
         # Now print the header then the title
         dest.write('PSF CHEQ ')
         if hasattr(struct, 'flags'):
-            dest.write(' '.join(f for f in struct.flags if f not in ('CHEQ',)))
+            flags = [f for f in struct.flags if f != 'CHEQ']
+            if ext and 'EXT' not in flags:
+                flags.append('EXT')
+            dest.write(' '.join(flags))
         else:
             dest.write('EXT') # EXT is always active if no flags present
             if xplor:
@@ -127,7 +138,6 @@ class PSFFile(metaclass=FileFormatType):
         dest.write(intfmt % len(struct.atoms) + ' !NATOM\n')
         # atmfmt1 is for CHARMM format (i.e., atom types are integers)
         # atmfmt is for XPLOR format (i.e., atom types are strings)
-        add = 0 if struct.residues[0].number > 0 else 1-struct.residues[0].number
         for i, atom in enumerate(struct.atoms):
             typ = atom.type
             if isinstance(atom.type, str):
@@ -136,7 +146,8 @@ class PSFFile(metaclass=FileFormatType):
             else:
                 fmt = atmfmt1
             segid = atom.residue.segid or 'SYS'
-            atmstr = fmt % (i+1, segid, atom.residue.number+add,
+            resid = '%i%s' % (atom.residue.number + add, atom.residue.insertion_code)
+            atmstr = fmt % (i+1, segid, resid,
                             atom.residue.name, atom.name, typ,
                             atom.charge, atom.mass)
             if hasattr(atom, 'props'):

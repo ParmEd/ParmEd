@@ -1102,6 +1102,49 @@ class TestFileWriting(TestCharmmBase):
         cpsf.write_psf(fn)
         cpsf2 = psf.CharmmPsfFile(fn)
 
+    def test_write_psf_insertion_code(self):
+        for ext in (False, True):
+            for xplor in (False, True):
+                with self.subTest(ext=ext, xplor=xplor):
+                    structure = pmd.Structure()
+                    structure.flags = (['EXT'] if ext else []) + (['XPLOR'] if xplor else [])
+                    for inscode in ('', 'A'):
+                        atom = Atom(name='CA', type='CT1' if xplor else 1, mass=12)
+                        structure.add_atom(atom, 'ALA', 221, inscode=inscode, segid='A')
+
+                    fn = self.get_fn('insertion_code.psf', written=True)
+                    pmd.formats.PSFFile.write(structure, fn)
+                    with open(fn) as psf_output:
+                        lines = psf_output.read().splitlines()
+                    natom = next(i for i, line in enumerate(lines) if line.endswith(' !NATOM'))
+                    resid = slice(20, 28) if ext else slice(14, 18)
+                    width = resid.stop - resid.start
+                    self.assertEqual(lines[natom + 1][resid], '221'.ljust(width))
+                    self.assertEqual(lines[natom + 2][resid], '221A'.ljust(width))
+                    written = load_file(fn)
+                    self.assertEqual(
+                        [(res.number, res.insertion_code) for res in written.residues],
+                        [(221, ''), (221, 'A')],
+                    )
+
+    def test_write_psf_insertion_code_requires_extension(self):
+        structure = pmd.Structure()
+        structure.flags = []
+        structure.add_atom(Atom(name='CA', type=1, mass=12), 'ALA', 1000, inscode='A', segid='A')
+
+        fn = self.get_fn('extended_insertion_code.psf', written=True)
+        pmd.formats.PSFFile.write(structure, fn)
+        with open(fn) as psf_output:
+            lines = psf_output.read().splitlines()
+        self.assertIn('EXT', lines[0].split())
+        natom = next(i for i, line in enumerate(lines) if line.endswith(' !NATOM'))
+        self.assertEqual(lines[natom + 1][20:28], '1000A   ')
+        self.assertEqual(lines[natom + 1][29:37], 'ALA     ')
+        written = load_file(fn)
+        self.assertEqual(written.residues[0].number, 1000)
+        self.assertEqual(written.residues[0].insertion_code, 'A')
+        self.assertEqual(structure.flags, [])
+
     def _run_lp_test(self, filename: str, n_lps: int):
         """ Test writing PSF files with 4-particle lone pairs """
         cpsf = psf.CharmmPsfFile(get_fn(filename))
