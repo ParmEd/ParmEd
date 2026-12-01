@@ -4908,17 +4908,25 @@ class NonbondedException:
     type : :class:`NonbondedExceptionType`
         The nonbonded exception type that describes how the various nonbonded
         interactions between these two atoms should work
+    funct : int
+        The GROMACS pair function number, defaulting to 1.
+    gromacs_pair_params : tuple of float
+        For function 2, the native GROMACS parameters in file order. This can
+        contain all five values, just fudgeQQ, or no values to use defaults.
 
     Notes
     -----
     NonbondedException objects "contain" two atoms and will return True when
     used with the binary `in` operator
     """
-    def __init__(self, atom1, atom2, type=None):
+    gromacs_pair_params = ()
+
+    def __init__(self, atom1, atom2, type=None, funct=1, gromacs_pair_params=()):
         self.atom1 = atom1
         self.atom2 = atom2
         self.type = type
-        self.funct = 1
+        self.funct = funct
+        self.gromacs_pair_params = gromacs_pair_params
 
     def __contains__(self, thing):
         return thing is self.atom1 or thing is self.atom2

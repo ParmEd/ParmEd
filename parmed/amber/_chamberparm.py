@@ -158,6 +158,8 @@ class ChamberParm(AmberParm):
             if copy:
                 return _copy.copy(struct)
             return struct
+        if any(pair.funct == 2 for pair in struct.adjusts):
+            raise TypeError('Chamber conversion does not support GROMACS pair function 2')
         if (struct.rb_torsions or struct.trigonal_angles or struct.pi_torsions
                 or struct.out_of_plane_bends or struct.stretch_bends
                 or struct.torsion_torsions or struct.multipole_frames):

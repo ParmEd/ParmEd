@@ -96,6 +96,8 @@ class DlpolyFieldFile(Structure, TopFromStructureMixin, metaclass=FileFormatType
         TypeError if the dest input cannot be parsed
         ValueError if the combine, or parameters input cannot be parsed
         """
+        if any(pair.funct == 2 for pair in self.adjusts):
+            raise DlpolyError('DL_POLY conversion does not support GROMACS pair function 2')
         own_handle = False
         fname = ''
         params = ParameterSet.from_structure(self, allow_unequal_duplicates=True)

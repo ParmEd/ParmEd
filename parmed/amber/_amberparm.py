@@ -286,6 +286,8 @@ class AmberParm(AmberFormat, Structure):
             return struct
         if struct.unknown_functional:
             raise TypeError('Cannot instantiate an AmberParm from unknown functional')
+        if any(pair.funct == 2 for pair in struct.adjusts):
+            raise TypeError('Amber conversion does not support GROMACS pair function 2')
         if (struct.urey_bradleys or struct.impropers or
                 struct.trigonal_angles or struct.pi_torsions or
                 struct.out_of_plane_bends or struct.stretch_bends or

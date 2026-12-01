@@ -257,7 +257,7 @@ class TopFromStructureMixin:
                 clstop.defaults.fudgeLJ = 1/scnb_values[0]
             else:
                 clstop.defaults.fudgeLJ = 1.0
-        if clstop.combining_rule == 'geometric':
+        if clstop.combining_rule == 'geometric' and clstop.defaults.comb_rule != 1:
             clstop.defaults.comb_rule = 3
 
         clstop.parameterset = ParameterSet.from_structure(struct, allow_unequal_duplicates=True)
@@ -360,6 +360,13 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
             self.unchange()
         elif xyz is not None or box is not None:
             raise ValueError('Cannot provide coordinates/box and NOT a top')
+
+    def copy(self, cls, split_dihedrals=False):
+        """ Copy the structure and retain native defaults in a GROMACS copy. """
+        copied = super().copy(cls, split_dihedrals=split_dihedrals)
+        if isinstance(copied, GromacsTopologyFile):
+            copied.defaults = copy.copy(self.defaults)
+        return copied
 
     #===================================================
 
@@ -622,10 +629,14 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
         words = line.split()
         i, j = int(words[0])-1, int(words[1])-1
         funct = int(words[2])
+        if funct == 2:
+            if len(words) not in (3, 4, 8):
+                raise GromacsError('Pair function 2 requires zero, one, or five parameters')
+            pair_params = tuple(float(value) for value in words[3:])
+            return NonbondedException(atoms[i], atoms[j], funct=2,
+                                      gromacs_pair_params=pair_params), None
         if funct != 1:
-            # This is not even supported in Gromacs
-            warnings.warn('pairs funct != 1; unknown functional',
-                          GromacsWarning)
+            warnings.warn('pairs funct != 1 or 2; unknown functional', GromacsWarning)
             self.unknown_functional = True
         nbe = NonbondedException(atoms[i], atoms[j])
         nbe.funct = funct
@@ -1061,11 +1072,28 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
         # The list of ordered 2-tuples of atoms explicitly specified in [ pairs ].
         # Under most circumstances, this is the list of 1-4 pairs.
         gmx_pair = set()
+        ordinary_pairs = set()
         for pair in self.adjusts:
+            atom_pair = (pair.atom1, pair.atom2)
             if pair.atom1 > pair.atom2:
-                gmx_pair.add((pair.atom2, pair.atom1))
-            else:
-                gmx_pair.add((pair.atom1, pair.atom2))
+                atom_pair = (pair.atom2, pair.atom1)
+            gmx_pair.add(atom_pair)
+            if pair.funct == 2:
+                if len(pair.gromacs_pair_params) == 5:
+                    continue
+                key = (pair.atom1.type, pair.atom2.type)
+                if key in params.pair_types:
+                    pairtype = params.pair_types[key]
+                    fudge_qq, = pair.gromacs_pair_params or (self.defaults.fudgeQQ,)
+                    pair.gromacs_pair_params = (
+                        fudge_qq, pair.atom1.charge, pair.atom2.charge,
+                        pairtype.usigma.value_in_unit(u.nanometers),
+                        pairtype.uepsilon.value_in_unit(u.kilojoules_per_mole),
+                    )
+                elif self.defaults.gen_pairs == 'no':
+                    raise ParameterError('Not all pair parameters can be found')
+                continue
+            ordinary_pairs.add(atom_pair)
             if pair.type is not None: continue
             key = (_gettype(pair.atom1), _gettype(pair.atom2))
             if key in params.pair_types:
@@ -1125,10 +1153,10 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
                           'section and were set to zero; make sure you '
                           'know what you\'re doing!' % num_zero_14,
                           GromacsWarning)
-        if len(gmx_pair - true_14) > 0:
+        if len(ordinary_pairs - true_14) > 0:
             warnings.warn('The [ pairs ] section contains %i exceptions that '
                           'aren\'t 1-4 pairs; make sure you know what '
-                          'you\'re doing!' % (len(gmx_pair - true_14)),
+                          'you\'re doing!' % (len(ordinary_pairs - true_14)),
                           GromacsWarning)
         update_typelist_from(params.bond_types, self.bond_types)
         for angle in self.angles:
@@ -1586,8 +1614,11 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
                         parfile.write('\n\n')
             if include_molfile is not None:
                 dest.write(f'#include "{include_molfile}"\n\n')
+            if not isinstance(combine, str):
+                # Keep both atoms of a type-2 pair in the same moleculetype.
+                extra_bonds = [(pair.atom1, pair.atom2) for pair in self.adjusts if pair.funct == 2]
+                molecules = self.split(extra_bonds=extra_bonds) if extra_bonds else self.split()
             if combine is None:
-                molecules = self.split()
                 sysnum = 1
                 names = []
                 nameset = set()
@@ -1642,7 +1673,6 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
                     dest.write('[ molecules ]\n; Compound       #mols\n')
                     dest.write('%-15s %6d\n' % ('system', 1))
             else:
-                molecules = self.split()
                 nmols = sum(len(m[1]) for m in molecules)
                 moleculedict = dict()
                 # Hash our molecules by indices
@@ -1807,7 +1837,9 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
             for adjust in struct.adjusts:
                 key = (_gettype(adjust.atom1), _gettype(adjust.atom2))
                 dest.write('%7d %6d %5d' % (adjust.atom1.idx+1, adjust.atom2.idx+1, adjust.funct))
-                if struct.defaults.gen_pairs == 'no' and (writeparams or
+                if adjust.funct == 2:
+                    dest.write(''.join(f' {value}' for value in adjust.gromacs_pair_params))
+                elif struct.defaults.gen_pairs == 'no' and (writeparams or
                         key not in params.pair_types or
                         adjust.type != params.pair_types[key]) and adjust.type is not None:
                     dest.write(' %.9f %.9f' % (adjust.type.sigma*lconv, adjust.type.epsilon*econv))
