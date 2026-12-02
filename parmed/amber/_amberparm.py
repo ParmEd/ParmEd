@@ -2217,7 +2217,8 @@ class AmberParm(AmberFormat, Structure):
         that it is required to specify exclusions), then it is the *only* torsion between those
         atoms in the system. This allows us to scan through our dihedrals, look for significant
         terms that have pn==0, and simply add another dihedral with pn=1 and k=0 to ensure that
-        pmemd will always get that exception correct
+        pmemd will always get that exception correct. Zero-force terms need only a nonzero
+        periodicity, so normalize them directly without changing energy or exceptions.
         """
         new_dihedrals = []
         for dih in self.dihedrals:

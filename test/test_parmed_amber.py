@@ -847,6 +847,26 @@ class TestReadParm(FileIOTestCase):
             readparm.AmberParm(get_fn('ash.parm7')).box = [1, 2, 3, 4]
         self.assertRaises(ValueError, assign_box_badly)
 
+    def test_zero_force_dihedral_periodicity_on_conversion(self):
+        original = load_file(get_fn('ash.parm7'))
+        for ignore_end in (False, True):
+            with self.subTest(ignore_end=ignore_end):
+                struct = original.copy(Structure)
+                idx, dihedral = next(
+                    (i, dih) for i, dih in enumerate(struct.dihedrals)
+                    if dih.ignore_end is ignore_end
+                )
+                dihedral.type.phi_k = 0
+                dihedral.type.per = 0
+                parm = readparm.AmberParm.from_structure(struct)
+                output = StringIO()
+                parm.write_parm(output)
+                output.seek(0)
+                written = readparm.AmberFormat(output)
+                type_idx = parm.dihedrals[idx].type.idx
+                self.assertEqual(written.parm_data['DIHEDRAL_PERIODICITY'][type_idx], 1)
+                self.assertEqual(written.parm_data['DIHEDRAL_FORCE_CONSTANT'][type_idx], 0)
+
     def test_extra_points_survive_copy(self):
         """ Tests that copying a structure does not duplicate ExtraPoints """
         struct = load_file(get_fn(os.path.join('02.6water', 'topol.top')),
