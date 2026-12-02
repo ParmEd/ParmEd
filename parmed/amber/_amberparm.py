@@ -2221,7 +2221,13 @@ class AmberParm(AmberFormat, Structure):
         """
         new_dihedrals = []
         for dih in self.dihedrals:
-            if dih.ignore_end or dih.type.per != 0:
+            if dih.type.per != 0:
+                continue
+            if dih.type.phi_k == 0:
+                # A zero-force term has the same energy with nonzero periodicity.
+                dih.type.per = 1
+                continue
+            if dih.ignore_end:
                 continue
             # If we got here, ignore_end must be False and out periodicity must be 0. So add
             # another dihedral
