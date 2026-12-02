@@ -2714,6 +2714,26 @@ class TestAmberTitratableResidues(FileIOTestCase):
                        absolute_error=1e-6, spacechar='=,')
         )
 
+    def test_write_cpin_unsorted_residues(self):
+        """ Test CPIN output from residues added out of first-atom order """
+        residues = titratable_residues
+        entries = [(residues.AS4, 10, 30, 0), (residues.GL4, 5, 80, 1)]
+        expected = residues.TitratableResidueList()
+        unsorted = residues.TitratableResidueList()
+        for entry in entries:
+            expected.add_residue(*entry)
+        for entry in reversed(entries):
+            unsorted.add_residue(*entry)
+
+        expected_output = StringIO()
+        output = StringIO()
+        expected.write_cpin(expected_output)
+        unsorted.write_cpin(output)
+
+        self.assertEqual(output.getvalue(), expected_output.getvalue())
+        self.assertEqual(unsorted.residue_nums, [10, 5])
+        self.assertEqual(unsorted.first_atoms, [30, 80])
+
     def test_cein_creation(self):
         """ Test cein creation """
         import ceinutil
