@@ -160,6 +160,50 @@ class TestOpenMM(FileIOTestCase, EnergyTestCase):
         np.testing.assert_equal(parm.coordinates, struct.coordinates)
         np.testing.assert_equal(struct.box, [10, 10, 10, 90, 90, 90])
 
+    def test_load_topology_tip4pew_gromacs(self):
+        topology = app.Topology()
+        chain = topology.addChain()
+        positions = []
+        for shift in (0.0, 1.0):
+            water = topology.addResidue('HOH', chain)
+            oxygen = topology.addAtom('O', app.element.oxygen, water)
+            h1 = topology.addAtom('H1', app.element.hydrogen, water)
+            h2 = topology.addAtom('H2', app.element.hydrogen, water)
+            topology.addBond(oxygen, h1)
+            topology.addBond(oxygen, h2)
+            positions.extend([mm.Vec3(shift, 0, 0), mm.Vec3(shift + 0.09572, 0, 0),
+                              mm.Vec3(shift - 0.02399872, 0.09266272, 0)])
+        modeller = app.Modeller(topology, positions * u.nanometers)
+        force_field = app.ForceField('tip4pew.xml')
+        modeller.addExtraParticles(force_field)
+        system = force_field.createSystem(modeller.topology, constraints=None, rigidWater=False)
+        structure = openmm.load_topology(modeller.topology, system, xyz=modeller.positions)
+        sites = [atom for atom in structure.atoms if isinstance(atom, ExtraPoint)]
+        self.assertEqual(len(sites), 2)
+        self.assertTrue(all(site.parent.name == 'O' for site in sites))
+        self.assertIs(sites[0].bonds[0].type, sites[1].bonds[0].type)
+
+        top_file = self.get_fn('tip4pew.top', written=True)
+        gro_file = self.get_fn('tip4pew.gro', written=True)
+        structure.save(top_file)
+        structure.save(gro_file)
+        with open(top_file) as f:
+            virtual_sites = f.read().split('[ virtual_sites3 ]', 1)[1]
+        virtual_site = virtual_sites.splitlines()[2].split()
+        self.assertEqual(virtual_site[:5], ['4', '1', '2', '3', '1'])
+        original = system.getVirtualSite(sites[0].idx)
+        for i, weight in enumerate(virtual_site[5:], 1):
+            self.assertAlmostEqual(float(weight), original.getWeight(i), places=6)
+        with open(gro_file) as f:
+            f.readline()
+            self.assertEqual(int(f.readline()), 8)
+
+        system.setVirtualSite(sites[0].idx, mm.ThreeParticleAverageSite(
+            original.getParticle(0), original.getParticle(1), original.getParticle(2),
+            original.getWeight(0) + 0.1, original.getWeight(1), original.getWeight(2)))
+        unsupported = openmm.load_topology(modeller.topology, system)
+        self.assertIsNone(unsupported.atoms[sites[0].idx].parent)
+
     def test_load_topology_error(self):
         """ Test error handling in load_topology """
         parm = load_file(get_fn('ash.parm7'), get_fn('ash.rst7'))

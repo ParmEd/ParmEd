@@ -2,6 +2,7 @@
 Convert an OpenMM Topology into a Structure instance, optionally filling in
 parameters from a System
 """
+import math
 import warnings
 from collections import defaultdict
 
@@ -205,6 +206,7 @@ def load_topology(topology, system=None, xyz=None, box=None, condense_atom_types
 
     # ParmEd represents a symmetric three-particle site by a zero-force
     # bond to its parent. Import the frame after its geometry has been typed.
+    virtual_bond_types = {}
     for atom in struct.atoms:
         if not isinstance(atom, ExtraPoint) or atom.parent is not None or not system.isVirtualSite(atom.idx):
             continue
@@ -215,14 +217,17 @@ def load_topology(topology, system=None, xyz=None, box=None, condense_atom_types
         if len(parent.bonds) != 2:
             continue
         weight1, weight2 = site.getWeight(1), site.getWeight(2)
+        if not math.isclose(site.getWeight(0) + weight1 + weight2, 1.0, abs_tol=1e-6):
+            continue
         try:
             length = ThreeParticleExtraPointFrame.from_weights(parent, other1, other2, weight1, weight2)
         except (ParameterError, ValueError):
             # Keep unsupported frames in their original, unparameterized form.
             continue
-        bond_type = BondType(0.0, length)
-        struct.bond_types.append(bond_type)
-        struct.bonds.append(Bond(atom, parent, type=bond_type))
+        if length not in virtual_bond_types:
+            virtual_bond_types[length] = BondType(0.0, length)
+            struct.bond_types.append(virtual_bond_types[length])
+        struct.bonds.append(Bond(atom, parent, type=virtual_bond_types[length]))
         atom.frame_type = ThreeParticleExtraPointFrame(atom, inside=weight1 >= 0.0)
     struct.bond_types.claim()
 
