@@ -1951,6 +1951,26 @@ class TestMol2File(FileIOTestCase):
         # This should have the total number of bonds, 686
         self.assertEqual(len(struct.bonds), 686)
 
+    def test_mol2_structure_bond_with_repeated_atom_names(self):
+        mol2 = StringIO(
+            "@<TRIPOS>MOLECULE\n"
+            "Example\n"
+            "3 1 2 0 0\n"
+            "SMALL\n"
+            "NO_CHARGES\n"
+            "@<TRIPOS>ATOM\n"
+            "1 C1 0.0 0.0 0.0 C.3 1 RES1\n"
+            "2 C1 1.0 0.0 0.0 C.3 1 RES1\n"
+            "3 O1 2.0 0.0 0.0 O.3 2 RES2\n"
+            "@<TRIPOS>BOND\n"
+            "1 2 3 1\n"
+        )
+        struct = formats.Mol2File.parse(mol2, structure=True)
+        self.assertEqual([atom.name for atom in struct.atoms], ["C1", "C1", "O1"])
+        self.assertEqual(len(struct.bonds), 1)
+        self.assertIs(struct.bonds[0].atom1, struct.atoms[1])
+        self.assertIs(struct.bonds[0].atom2, struct.atoms[2])
+
     def test_mol3_file(self):
         """ Tests parsing a Mol3 file into a ResidueTemplate """
         mol3 = formats.Mol2File.parse(get_fn('tripos9.mol2'))

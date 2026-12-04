@@ -496,6 +496,8 @@ class Mol2File(metaclass=FileFormatType):
         atom1 = struct.atoms.find_original_index(a1)
         atom2 = struct.atoms.find_original_index(a2)
         struct.bonds.append(Bond(atom1, atom2, order=order))
+        if structure:
+            return
         # Now add it to our residue container
         # See if it's a head/tail connection
         if atom1.residue is not atom2.residue:
@@ -519,8 +521,7 @@ class Mol2File(metaclass=FileFormatType):
                 res1.head = res1[idx1]
                 res2.tail = res2[idx2]
         elif not multires_structure:
-            if not structure:
-                restemp.add_bond(a1-1, a2-1, order)
+            restemp.add_bond(a1-1, a2-1, order)
         else:
             # Same residue, add the bond
             offset = atom1.residue[0].idx
