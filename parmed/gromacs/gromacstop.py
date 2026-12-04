@@ -182,6 +182,8 @@ class TopFromStructureMixin:
         """
         from copy import copy as _copy
         clstop = cls()
+        is_gromacs = isinstance(clstop, GromacsTopologyFile)
+        source_dihedrals = struct.dihedrals
         if copy:
             struct = _copy(struct)
             struct.join_dihedrals()
@@ -232,7 +234,9 @@ class TopFromStructureMixin:
                 # printed to the topology file (rather than being auto-created)
                 clstop.defaults.gen_pairs = 'no'
             else:
-                for dihedral in struct.dihedrals:
+                # Joining torsions can merge terms with different ignore_end flags.
+                dihedrals = source_dihedrals if is_gromacs else struct.dihedrals
+                for dihedral in dihedrals:
                     if dihedral.type is None or dihedral.ignore_end: continue
                     if isinstance(dihedral.type, DihedralTypeList):
                         for dt in dihedral.type:
@@ -245,15 +249,18 @@ class TopFromStructureMixin:
                             scee_values.add(dihedral.type.scee)
                         if dihedral.type.scnb:
                             scnb_values.add(dihedral.type.scnb)
-            if len(set('%.5f' % x for x in scee_values)) > 1:
+            num_scee = len(set('%.5f' % x for x in scee_values))
+            num_scnb = len(set('%.5f' % x for x in scnb_values))
+            # DL_POLY writes a separate LJ scale for each torsion.
+            if num_scee > 1 or (is_gromacs and num_scnb > 1):
                 raise GromacsError('Structure has mixed 1-4 scaling which is not supported by Gromacs')
             scee_values = list(scee_values)
             scnb_values = list(scnb_values)
-            if len(set('%.5f' % x for x in scee_values)) == 1:
+            if num_scee == 1:
                 clstop.defaults.fudgeQQ = 1/scee_values[0]
             else:
                 clstop.defaults.fudgeQQ = 1.0
-            if len(set('%.5f' % x for x in scnb_values)) == 1:
+            if num_scnb == 1:
                 clstop.defaults.fudgeLJ = 1/scnb_values[0]
             else:
                 clstop.defaults.fudgeLJ = 1.0
