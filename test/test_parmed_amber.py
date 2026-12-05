@@ -749,7 +749,11 @@ class TestReadParm(FileIOTestCase):
             struct.add_atom(atom, 'RES', 1)
         struct.trigonal_angles.append(topologyobjects.TrigonalAngle(*atoms))
         struct.out_of_plane_bends.append(topologyobjects.OutOfPlaneBend(*atoms))
-        with self.assertRaisesRegex(TypeError, 'trigonal angles, out-of-plane bends'):
+        with self.assertRaisesRegex(
+            TypeError,
+            r'^AmberParm does not support all of the parameters defined in the input Structure\.'
+            r' Unsupported interactions: trigonal angles, out-of-plane bends$',
+        ):
             readparm.AmberParm.from_structure(struct)
 
     def test_corrupt_parms(self):
