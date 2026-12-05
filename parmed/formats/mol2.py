@@ -355,9 +355,9 @@ class Mol2File(metaclass=FileFormatType):
                             if a2.residue is not res:
                                 intresbonds += 1
                 if compress_whitespace:
-                    fmt = '{0:d} {1:s} {2:d} RESIDUE {3:d} {4:s} ROOT {5:d}\n'
+                    fmt = '{0:d} {1:s} {2:d} RESIDUE {3:d} {4:s} **** {5:d} ROOT\n'
                 else:
-                    fmt = '{0:8d} {1:<8s} {2:8d} RESIDUE {3:4d} {4:<4s} ROOT {5:6d}\n'
+                    fmt = '{0:8d} {1:<8s} {2:8d} RESIDUE {3:4d} {4:<4s} **** {5:6d} ROOT\n'
                 dest.write(fmt.format(i+1, res.name, first_atom+1, 0, chain[:4], intresbonds))
                 first_atom += len(res)
             if mol3:

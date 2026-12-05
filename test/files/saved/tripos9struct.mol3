@@ -75,7 +75,7 @@ USER_CHARGES
       34       30       32 1
       35       33       34 1
 @<TRIPOS>SUBSTRUCTURE
-       1 GPN             1 RESIDUE    0 **** ROOT      0
+       1 GPN             1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>HEADTAIL
 0 0
 0 0
