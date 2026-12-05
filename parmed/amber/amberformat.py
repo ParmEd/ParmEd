@@ -198,7 +198,7 @@ class FortranFormat:
         Reads the line and returns converted data. Special-cased for flags that
         may contain 'blank' data. ugh.
         """
-        line = line.rstrip('\n')
+        line = line.rstrip('\r\n')
         nitems = int(ceil(len(line) / self.itemlen))
         ret = [0 for i in range(nitems)]
         start, end = 0, self.itemlen
@@ -518,8 +518,8 @@ class AmberFormat(metaclass=FileFormatType):
                     continue
                 elif line[0:7] == '%FORMAT':
                     fmt = FortranFormat(fmtre.match(line).groups()[0])
-                    # RESIDUE_ICODE can have a lot of blank data...
-                    if current_flag == 'RESIDUE_ICODE':
+                    # Both flags can contain significant trailing blank fields.
+                    if current_flag in ('RESIDUE_ICODE', 'AMBER_ATOM_TYPE'):
                         fmt.read = fmt._read_nostrip
                     self.formats[current_flag] = fmt
                     continue

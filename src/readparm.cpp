@@ -90,7 +90,6 @@ ExitStatus readparm(const string &fname, vector<string> &flagList,
     string word;
 
     while (!getline(parm, line).eof()) {
-        // RESIDUE_ICODE can have blank entries, so don't strip it...
         if (line[0] == '%') {
             if (line.substr(0, FLAGLEN) == DATAFLAG) {
                 // This is a new flag -- push the data back to
@@ -136,8 +135,11 @@ ExitStatus readparm(const string &fname, vector<string> &flagList,
                 }
                 break;
             case HOLLERITH:
-                if (curflag != "RESIDUE_ICODE")
+                // These flags can contain significant trailing blank fields.
+                if (curflag != "RESIDUE_ICODE" && curflag != "AMBER_ATOM_TYPE")
                     line = rstrip(line);
+                else if (!line.empty() && line.back() == '\r')
+                    line.pop_back();
                 for (size_t i = 0; i < line.size(); i += width) {
                     word = strip(line.substr(i, width));
                     strncpy(d.c, word.c_str(), MAX_HOLLERITH_SIZE);
