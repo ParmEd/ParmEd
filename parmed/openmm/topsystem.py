@@ -2,13 +2,14 @@
 Convert an OpenMM Topology into a Structure instance, optionally filling in
 parameters from a System
 """
+import math
 import warnings
 from collections import defaultdict
 
 import numpy as np
 
 from .. import unit as u
-from ..exceptions import OpenMMWarning
+from ..exceptions import OpenMMWarning, ParameterError
 from ..formats import load_file
 from ..geometry import box_vectors_to_lengths_and_angles
 from ..periodic_table import Element
@@ -16,7 +17,7 @@ from ..structure import Structure
 from ..topologyobjects import (
     Angle, AngleType, Atom, AtomType, Bond, BondType, Cmap, CmapType, Dihedral, DihedralType,
     ExtraPoint, Improper, ImproperType, NonbondedException, NonbondedExceptionType, RBTorsionType,
-    UreyBradley
+    ThreeParticleExtraPointFrame, UreyBradley
 )
 from ..utils.decorators import needs_openmm
 
@@ -202,6 +203,33 @@ def load_topology(topology, system=None, xyz=None, box=None, condense_atom_types
             struct.unknown_functional = True
             warnings.warn(f'Unsupported Force type {force.__class__.__name__}', OpenMMWarning)
         processed_forces.add(type(force))
+
+    # ParmEd represents a symmetric three-particle site by a zero-force
+    # bond to its parent. Import the frame after its geometry has been typed.
+    virtual_bond_types = {}
+    for atom in struct.atoms:
+        if not isinstance(atom, ExtraPoint) or atom.parent is not None or not system.isVirtualSite(atom.idx):
+            continue
+        site = system.getVirtualSite(atom.idx)
+        if not isinstance(site, mm.ThreeParticleAverageSite):
+            continue
+        parent, other1, other2 = (struct.atoms[site.getParticle(i)] for i in range(3))
+        if len(parent.bonds) != 2:
+            continue
+        weight1, weight2 = site.getWeight(1), site.getWeight(2)
+        if not math.isclose(site.getWeight(0) + weight1 + weight2, 1.0, abs_tol=1e-6):
+            continue
+        try:
+            length = ThreeParticleExtraPointFrame.from_weights(parent, other1, other2, weight1, weight2)
+        except (ParameterError, ValueError):
+            # Keep unsupported frames in their original, unparameterized form.
+            continue
+        if length not in virtual_bond_types:
+            virtual_bond_types[length] = BondType(0.0, length)
+            struct.bond_types.append(virtual_bond_types[length])
+        struct.bonds.append(Bond(atom, parent, type=virtual_bond_types[length]))
+        atom.frame_type = ThreeParticleExtraPointFrame(atom, inside=weight1 >= 0.0)
+    struct.bond_types.claim()
 
     return struct
 
