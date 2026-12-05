@@ -742,6 +742,16 @@ class TestReadParm(FileIOTestCase):
         except TypeError as e:
             self.assertTrue(str(e).endswith('Try ChamberParm'))
 
+    def test_unsupported_amber_interactions(self):
+        struct = Structure()
+        atoms = [topologyobjects.Atom(name=f'C{i}', atomic_number=6) for i in range(4)]
+        for atom in atoms:
+            struct.add_atom(atom, 'RES', 1)
+        struct.trigonal_angles.append(topologyobjects.TrigonalAngle(*atoms))
+        struct.out_of_plane_bends.append(topologyobjects.OutOfPlaneBend(*atoms))
+        with self.assertRaisesRegex(TypeError, 'trigonal angles, out-of-plane bends'):
+            readparm.AmberParm.from_structure(struct)
+
     def test_corrupt_parms(self):
         """ Test proper error detection on bad topology files """
         # First test proper error handling of a truncated section
