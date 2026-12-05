@@ -229,7 +229,7 @@ class NetCDFRestart(metaclass=FileFormatType):
         inst.hasbox = ('cell_lengths' in ncfile.variables and 'cell_angles' in ncfile.variables)
         if inst.hasvels:
             vels = ncfile.variables['velocities']
-            inst.velocity_scale = vels.scale_factor
+            inst.velocity_scale = getattr(vels, 'scale_factor', 1)
         return inst
 
     parse = open_old
