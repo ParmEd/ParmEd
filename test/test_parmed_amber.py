@@ -757,9 +757,13 @@ class TestReadParm(FileIOTestCase):
         stream = StringIO()
         parm.write_parm(stream)
         stream.seek(0)
-        result = readparm.AmberParm(stream)
-        self.assertEqual(result.parm_data['AMBER_ATOM_TYPE'], ['C', ''])
-        self.assertEqual(len(result.atoms), 2)
+        filename = self.get_fn('blank_atom_type.prmtop', written=True)
+        parm.write_parm(filename)
+        for source in (stream, filename):
+            with self.subTest(parser_input=type(source).__name__):
+                result = readparm.AmberParm(source)
+                self.assertEqual(result.parm_data['AMBER_ATOM_TYPE'], ['C', ''])
+                self.assertEqual(len(result.atoms), 2)
 
     def test_corrupt_parms(self):
         """ Test proper error detection on bad topology files """
