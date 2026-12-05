@@ -96,10 +96,13 @@ class TestNetCDF(FileIOTestCase, TestCaseRelative):
             restart.programVersion = __version__
             restart.createDimension('atom', 1)
             restart.createDimension('spatial', 3)
+            coordinates = restart.createVariable('coordinates', 'd', ('atom', 'spatial'))
+            coordinates[:] = [[0.0, 1.0, 2.0]]
             velocities = restart.createVariable('velocities', 'd', ('atom', 'spatial'))
             velocities[:] = expected
         parsed = NetCDFRestart.open_old(filename)
         try:
+            self.assertEqual(parsed.velocity_scale, 1)
             np.testing.assert_allclose(parsed.velocities[0], expected)
         finally:
             parsed.close()
