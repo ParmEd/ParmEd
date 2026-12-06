@@ -3173,7 +3173,8 @@ class addPDB(Action):
             haveicodes = False
             ncmts += ['Residue insertion code (iCode) not present in PDB file',
                       'If present: %FLAG RESIDUE_ICODE, %FORMAT(20a4)']
-        self.parm.add_flag('RESIDUE_NUMBER', '20I4', data=resnums, comments=ncmts)
+        resnum_fmt = '10I8' if any(n > 9999 or n < -999 for n in resnums) else '20I4'
+        self.parm.add_flag('RESIDUE_NUMBER', resnum_fmt, data=resnums, comments=ncmts)
         self.parm.add_flag(
             'RESIDUE_CHAINID', '20a4', data=chainids,
             comments=['Residue chain ID (chainId) read from PDB file; DIMENSION(NRES)']
