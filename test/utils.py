@@ -15,8 +15,12 @@ from parmed import gromacs, openmm
 try:
     import openmm as mm
     from openmm import app
-    CPU = mm.Platform.getPlatformByName('CPU')
     Reference = mm.Platform.getPlatformByName('Reference')
+    try:
+        CPU = mm.Platform.getPlatformByName('CPU')
+    except mm.OpenMMException:
+        # Some OpenMM builds ship without the optimized CPU platform.
+        CPU = Reference
     has_openmm = True
 except ImportError:
     has_openmm = False
