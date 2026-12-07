@@ -742,6 +742,29 @@ class TestReadParm(FileIOTestCase):
         except TypeError as e:
             self.assertTrue(str(e).endswith('Try ChamberParm'))
 
+    def test_blank_atom_type_at_end_of_record(self):
+        struct = Structure()
+        atom_type = topologyobjects.AtomType('C', 1, 12.01, 6)
+        atom_type.set_lj_params(0.3, 1.2)
+        carbon = topologyobjects.Atom(name='C', type='C', mass=12.01, atomic_number=6)
+        carbon.atom_type = atom_type
+        struct.add_atom(carbon, 'RES', 1)
+        parm = readparm.AmberParm.from_structure(struct)
+        dummy = topologyobjects.Atom(name='DUM', mass=208, atomic_number=82)
+        dummy.nb_idx = parm.atoms[0].nb_idx
+        parm.add_atom(dummy, 'DUM', 2)
+
+        stream = StringIO()
+        parm.write_parm(stream)
+        stream.seek(0)
+        filename = self.get_fn('blank_atom_type.prmtop', written=True)
+        parm.write_parm(filename)
+        for source in (stream, filename):
+            with self.subTest(parser_input=type(source).__name__):
+                result = readparm.AmberParm(source)
+                self.assertEqual(result.parm_data['AMBER_ATOM_TYPE'], ['C', ''])
+                self.assertEqual(len(result.atoms), 2)
+
     def test_corrupt_parms(self):
         """ Test proper error detection on bad topology files """
         # First test proper error handling of a truncated section
