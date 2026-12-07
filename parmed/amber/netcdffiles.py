@@ -393,7 +393,7 @@ class NetCDFTraj(metaclass=FileFormatType):
                 warnings.warn('Could not find netCDF4 module. Falling back on '
                               'scipy implementation, which can significantly '
                               'slow down simulations if used as a reporter')
-            self._ncfile = NetCDFFile(fname, mode, mmap=False)
+            self._ncfile = NetCDFFile(fname, mode, mmap=False, version=2)
 
     @classmethod
     def open_new(cls, fname, natom, box, crds=True, vels=False, frcs=False,

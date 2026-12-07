@@ -9,11 +9,32 @@ from parmed import unit as u
 from parmed.utils import PYPY
 from parmed.utils.netcdf import NetCDFFile
 from unittest import skipIf
+from unittest.mock import patch
 from utils import get_fn, FileIOTestCase, TestCaseRelative
 
 @skipIf(PYPY, 'NetCDF parsing does not yet work with pypy')
 class TestNetCDF(FileIOTestCase, TestCaseRelative):
     """ Test NetCDF Functionality """
+
+    def test_trajectory_fallback_uses_64_bit_offsets(self):
+        path = self.get_fn('fallback.nc', written=True)
+        coordinates = np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]])
+        velocities = np.array([[0.01, 0.02, 0.03], [0.04, 0.05, 0.06]])
+        with patch('parmed.amber.netcdffiles.nc', None):
+            trajectory = NetCDFTraj.open_new(path, natom=2, box=False, vels=True)
+            try:
+                trajectory.add_coordinates(coordinates)
+                trajectory.add_velocities(velocities)
+                trajectory.add_time(0)
+            finally:
+                trajectory.close()
+            with open(path, 'rb') as stream:
+                self.assertEqual(stream.read(4), b'CDF\x02')
+            reopened = NetCDFTraj.open_old(path)
+            try:
+                np.testing.assert_allclose(reopened.velocities[0], velocities)
+            finally:
+                reopened.close()
 
     def testNetCDF(self):
         """ Test scipy NetCDF parsing """
