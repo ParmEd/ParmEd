@@ -86,6 +86,27 @@ class TestNetCDF(FileIOTestCase, TestCaseRelative):
         traj2 = NetCDFRestart.open_old(self.get_fn('test2.ncrst', written=True))
         np.testing.assert_allclose(traj2.coordinates[0], coords)
 
+    def test_restart_velocities_without_scale_factor(self):
+        filename = self.get_fn('velocities-unscaled.ncrst', written=True)
+        expected = np.array([[2.0, 4.0, 8.0]])
+        with NetCDFFile(filename, 'w', mmap=False) as restart:
+            restart.Conventions = 'AMBERRESTART'
+            restart.ConventionVersion = '1.0'
+            restart.program = 'ParmEd'
+            restart.programVersion = __version__
+            restart.createDimension('atom', 1)
+            restart.createDimension('spatial', 3)
+            coordinates = restart.createVariable('coordinates', 'd', ('atom', 'spatial'))
+            coordinates[:] = [[0.0, 1.0, 2.0]]
+            velocities = restart.createVariable('velocities', 'd', ('atom', 'spatial'))
+            velocities[:] = expected
+        parsed = NetCDFRestart.open_old(filename)
+        try:
+            self.assertEqual(parsed.velocity_scale, 1)
+            np.testing.assert_allclose(parsed.velocities[0], expected)
+        finally:
+            parsed.close()
+
     def testRemdFiles(self):
         """ Test proper reading and writing of NetCDF files with REMD info """
         rstfn = self.get_fn('restart.ncrst', written=True)
