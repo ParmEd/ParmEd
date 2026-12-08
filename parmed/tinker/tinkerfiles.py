@@ -45,8 +45,12 @@ class XyzFile(Structure, metaclass=FileFormatType):
     fname : str or file-like
         Name of the file, or the file object containing the XYZ file contents
     seq : str, optional
-        Name of the file containing the residue (and chain) sequence. Default is
-        None (so every atom will be part of the same residue)
+        Path to an atom-resolved structure readable by :func:`parmed.load_file`,
+        such as a PDB file with the same atom count and order as the XYZ file.
+        Residue and chain information is copied from that structure while the
+        coordinates come from the XYZ file. Tinker's residue-only ``.seq`` files
+        and strings of residue names are not accepted. With the default of
+        ``None``, all atoms belong to a single residue.
     """
 
     @staticmethod
