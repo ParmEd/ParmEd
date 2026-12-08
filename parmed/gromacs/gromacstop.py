@@ -13,6 +13,8 @@ from string import ascii_letters
 import sys
 import warnings
 
+import numpy as np
+
 from ..constants import TINY, DEG_TO_RAD
 from ..exceptions import GromacsError, GromacsWarning, ParameterError
 from ..formats.registry import FileFormatType
@@ -282,6 +284,8 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
         The source of atomic coordinates. It can be a string containing the name
         of a coordinate file from which to fill the coordinates (and optionally
         the unit cell information), or it can be an array with the coordinates.
+        A coordinate file must contain the same atoms as the topology, in the
+        same order. Use a matching subset topology for subset coordinate files.
         Default is None
     box : array, optional
         If provided, the unit cell information will be set from this variable.
@@ -350,7 +354,14 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
                     f = load_file(xyz, skip_bonds=True)
                     if not hasattr(f, 'coordinates') or f.coordinates is None:
                         raise TypeError(f'File {xyz} does not have coordinates')
-                    self.coordinates = f.coordinates
+                    coordinates = f.coordinates
+                    shape = np.shape(coordinates)
+                    if len(shape) >= 2 and shape[-1] == 3 and shape[-2] != len(self.atoms):
+                        raise ValueError(
+                            f'Coordinate file {xyz} contains {shape[-2]} atoms, but the topology '
+                            f'contains {len(self.atoms)}. Use a matching coordinate file and topology.'
+                        )
+                    self.coordinates = coordinates
                     if box is None and hasattr(f, 'box'):
                         self.box = f.box
                 else:
