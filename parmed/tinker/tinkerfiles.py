@@ -1,7 +1,7 @@
 """
 This module contains classes for reading various TINKER-style files
 """
-from ..exceptions import TinkerError
+from ..exceptions import FormatNotFound, TinkerError
 from ..formats.registry import FileFormatType, load_file
 from ..periodic_table import element_by_name, AtomicNum
 from ..structure import Structure
@@ -147,14 +147,20 @@ class XyzFile(Structure, metaclass=FileFormatType):
 
     def __init__(self, fname, seq=None):
         super(XyzFile, self).__init__()
+        if seq is not None:
+            try:
+                seqstruct = load_file(seq)
+            except FormatNotFound as error:
+                raise FormatNotFound(
+                    'Tinker XYZ seq requires an atom-resolved structure such as a matching PDB file; '
+                    'residue-only Tinker .seq files are not supported'
+                ) from error
         if isinstance(fname, str):
             fxyz = genopen(fname, 'r')
             own_handle_xyz = True
         else:
             fxyz = fname
             own_handle_xyz = False
-        if seq is not None:
-            seqstruct = load_file(seq)
         # Now parse the file
         try:
             natom = int(fxyz.readline().split()[0])
