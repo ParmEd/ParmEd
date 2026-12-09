@@ -621,7 +621,8 @@ class Structure:
         for a in self.adjusts:
             c.adjusts.append(
                 NonbondedException(
-                    atoms[a.atom1.idx], atoms[a.atom2.idx], a.type and c.adjust_types[a.type.idx])
+                    atoms[a.atom1.idx], atoms[a.atom2.idx],
+                    a.type and c.adjust_types[a.type.idx], a.funct, a.gromacs_pair_params)
             )
         for a in self.acceptors:
             c.acceptors.append(
@@ -1205,7 +1206,7 @@ class Structure:
         copy_valence_terms(struct.multipole_frames, [], self.multipole_frames, [],
                            ['atom', 'frame_pt_num', 'vectail', 'vechead', 'nvec'])
         copy_valence_terms(struct.adjusts, struct.adjust_types, self.adjusts,
-                           self.adjust_types, ['atom1', 'atom2'])
+                           self.adjust_types, ['atom1', 'atom2'], ['gromacs_pair_params'])
         copy_valence_terms(struct.donors, [], self.donors,
                            [], ['atom1', 'atom2'])
         copy_valence_terms(struct.acceptors, [],
@@ -1361,11 +1362,15 @@ class Structure:
 
     # ===================================================
 
-    def split(self):
+    def split(self, *, extra_bonds=()):
         """
         Split the current Structure into separate Structure instances for each
-        unique molecule. A molecule is defined as all atoms connected by a graph
-        of covalent bonds.
+        unique molecule. By default, molecules are grouped by covalent bonds.
+
+        Parameters
+        ----------
+        extra_bonds : iterable of atom pairs, optional
+            Additional connections to use when grouping atoms.
 
         Returns
         -------
@@ -1374,7 +1379,7 @@ class Structure:
             parent structure accompanied by the list of the molecule numbers
             in which that molecule appears in the Structure
         """
-        tag_molecules(self)
+        tag_molecules(self, extra_bonds=extra_bonds)
         mollist = [atom.marked for atom in self.atoms]
         nmol = max(mollist)
         structs = []
@@ -1384,6 +1389,17 @@ class Structure:
         molatoms = [[] for i in range(nmol)]
         for atom in self.atoms:
             molatoms[atom.marked-1].append(atom)
+        pair_signatures = defaultdict(list)
+        special_pairs = [pair for pair in self.adjusts if pair.funct == 2]
+        if special_pairs:
+            local_index = {atom: i for atoms in molatoms for i, atom in enumerate(atoms)}
+            # Atom positions and pair-specific parameters both affect molecule identity.
+            for pair in special_pairs:
+                if pair.atom1.marked == pair.atom2.marked:
+                    pair_signatures[pair.atom1.marked - 1].append(
+                        (local_index[pair.atom1], local_index[pair.atom2], pair.gromacs_pair_params)
+                    )
+        signatures = []
         for i in range(nmol):
             sel = molatoms[i]
             involved_residues = set(atom.residue.idx for atom in sel)
@@ -1399,13 +1415,13 @@ class Structure:
                 rmins = tuple('%.6f' % a.rmin for a in res)
                 epsilons = tuple('%.6f' % a.epsilon for a in res)
                 oneres_key = (res.name, len(res), names,
-                              charges, rmins, epsilons)
+                              charges, rmins, epsilons, tuple(pair_signatures.get(i, ())))
                 if oneres_key in res_molecules:
                     counts[res_molecules[oneres_key]].add(i)
                     continue
             is_duplicate = False
             for j, struct in enumerate(structs):
-                if len(struct.atoms) == len(sel):
+                if len(struct.atoms) == len(sel) and signatures[j] == pair_signatures.get(i):
                     for a1, a2 in zip(struct.atoms, sel):
                         assert None not in (
                             a1.residue, a2.residue), 'Residues must all be set'
@@ -1430,6 +1446,7 @@ class Structure:
                 mol = self[[atom.marked == i+1 for atom in self.atoms]]
                 structs.append(mol)
                 counts.append(set([i]))
+                signatures.append(pair_signatures.get(i))
         return list(zip(structs, counts))
 
     # ===================================================
@@ -2102,6 +2119,8 @@ class Structure:
         """
         if self.unknown_functional:
             raise ParameterError('Cannot createSystem: unknown functional')
+        if any(pair.funct == 2 for pair in self.adjusts):
+            raise ParameterError('OpenMM conversion does not support GROMACS pair function 2')
         # Establish defaults
         if nonbondedMethod is None:
             nonbondedMethod = app.NoCutoff
@@ -2828,6 +2847,8 @@ class Structure:
         # Allow our specific exceptions (in adjusts) to override anything that
         # came before
         for pair in self.adjusts:
+            if pair.funct == 2:
+                raise ParameterError('OpenMM conversion does not support GROMACS pair function 2')
             chgprod = pair.atom1.charge * pair.atom2.charge * pair.type.chgscale
             force.addException(pair.atom1.idx, pair.atom2.idx, chgprod, pair.type.sigma*length_conv,
                                pair.type.epsilon*ene_conv, True)
@@ -3683,7 +3704,7 @@ class Structure:
         copy_valence_terms(other.multipole_frames, [], self.multipole_frames, [],
                            ['atom', 'frame_pt_num', 'vectail', 'vechead', 'nvec'])
         copy_valence_terms(other.adjusts, other.adjust_types, self.adjusts,
-                           self.adjust_types, ['atom1', 'atom2'])
+                           self.adjust_types, ['atom1', 'atom2'], ['gromacs_pair_params'])
         copy_valence_terms(other.donors, [], self.donors,
                            [], ['atom1', 'atom2'])
         copy_valence_terms(other.acceptors, [],
@@ -3788,7 +3809,7 @@ class Structure:
             copy_valence_terms(other.multipole_frames, aoffset, self.multipole_frames, [],
                                ['atom', 'frame_pt_num', 'vectail', 'vechead', 'nvec'])
             copy_valence_terms(other.adjusts, aoffset, self.adjusts,
-                               self.adjust_types, ['atom1', 'atom2'])
+                               self.adjust_types, ['atom1', 'atom2'], ['gromacs_pair_params'])
             copy_valence_terms(other.donors, aoffset,
                                self.donors, [], ['atom1', 'atom2'])
             copy_valence_terms(other.acceptors, aoffset,
@@ -3891,7 +3912,7 @@ class Structure:
                                     for c in self.chiral_frames]
         retdict['multipole_frames'] = [(f.atom.idx, f.frame_pt_num, f.vectail,
                                         f.vechead, f.nvec) for f in self.multipole_frames]
-        retdict['adjusts'] = [(e.atom1.idx, e.atom2.idx, idx(e.type))
+        retdict['adjusts'] = [(e.atom1.idx, e.atom2.idx, idx(e.type), e.funct, e.gromacs_pair_params)
                               for e in self.adjusts]
         retdict['acceptors'] = [(a.atom1.idx, a.atom2.idx)
                                 for a in self.acceptors]
@@ -4019,7 +4040,8 @@ class Structure:
             MultipoleFrame(self.atoms[it[0]], *it[1:]) for it in d['multipole_frames']
         )
         self.adjusts = TrackedList(
-            NonbondedException(self.atoms[it[0]], self.atoms[it[1]], assign_type(self.adjust_types, it[2]))
+            NonbondedException(self.atoms[it[0]], self.atoms[it[1]],
+                               assign_type(self.adjust_types, it[2]), *it[3:])
             for it in d['adjusts']
         )
         self.acceptors = TrackedList(
