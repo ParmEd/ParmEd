@@ -204,6 +204,24 @@ class TestFileLoader(FileIOTestCase):
         top = formats.load_file(get_fn('1aki.charmm27.top'))
         self.assertIsInstance(top, gromacs.GromacsTopologyFile)
 
+    def test_load_gromacs_topology_with_leading_comment(self):
+        fn = self.get_fn('commented.top', written=True)
+        for indent in ('', '  ', '\t'):
+            with self.subTest(indent=indent):
+                with open(fn, 'w') as f:
+                    f.write(f'{indent}; topology comment\n[ defaults ]\n1 2\n')
+                self.assertIsInstance(pmd.load_file(fn),
+                                      gromacs.GromacsTopologyFile)
+
+    def test_reject_invalid_gromacs_header_after_comment(self):
+        fn = self.get_fn('invalid.top', written=True)
+        for header in ('[ invalid ]', 'unexpected text ; trailing comment'):
+            with self.subTest(header=header):
+                with open(fn, 'w') as f:
+                    f.write(f'  ; comment\n{header}\n[ defaults ]\n1 2\n')
+                with self.assertRaises(exceptions.FormatNotFound):
+                    pmd.load_file(fn)
+
     def test_load_gro(self):
         """ Tests automatic loading of Gromacs GRO file """
         gro = formats.load_file(get_fn('1aki.ff99sbildn.gro'))
