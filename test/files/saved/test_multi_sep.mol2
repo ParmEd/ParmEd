@@ -68,7 +68,7 @@ USER_CHARGES
       31        3        6 1
       32        2        3 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA5             1 RESIDUE    0 **** ROOT      0
+       1 DA5             1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DA
 32 34 1 0 1
@@ -143,7 +143,7 @@ USER_CHARGES
       33        1        3 1
       34        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA              1 RESIDUE    0 **** ROOT      0
+       1 DA              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DA
 32 34 1 0 1
@@ -218,7 +218,7 @@ USER_CHARGES
       33        1        3 1
       34        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA              1 RESIDUE    0 **** ROOT      0
+       1 DA              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DA
 32 34 1 0 1
@@ -293,7 +293,7 @@ USER_CHARGES
       33        1        3 1
       34        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA              1 RESIDUE    0 **** ROOT      0
+       1 DA              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DA
 32 34 1 0 1
@@ -368,7 +368,7 @@ USER_CHARGES
       33        1        3 1
       34        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA              1 RESIDUE    0 **** ROOT      0
+       1 DA              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DA
 32 34 1 0 1
@@ -443,7 +443,7 @@ USER_CHARGES
       33        1        3 1
       34        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA              1 RESIDUE    0 **** ROOT      0
+       1 DA              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DA
 32 34 1 0 1
@@ -518,7 +518,7 @@ USER_CHARGES
       33        1        3 1
       34        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA              1 RESIDUE    0 **** ROOT      0
+       1 DA              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DA
 32 34 1 0 1
@@ -593,7 +593,7 @@ USER_CHARGES
       33        1        3 1
       34        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA              1 RESIDUE    0 **** ROOT      0
+       1 DA              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DA
 32 34 1 0 1
@@ -668,7 +668,7 @@ USER_CHARGES
       33        1        3 1
       34        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA              1 RESIDUE    0 **** ROOT      0
+       1 DA              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DA3
 33 35 1 0 1
@@ -745,7 +745,7 @@ USER_CHARGES
       34        1        3 1
       35        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA3             1 RESIDUE    0 **** ROOT      0
+       1 DA3             1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT5
 30 31 1 0 1
@@ -815,7 +815,7 @@ USER_CHARGES
       30        3        6 1
       31        2        3 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT5             1 RESIDUE    0 **** ROOT      0
+       1 DT5             1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT
 32 33 1 0 1
@@ -889,7 +889,7 @@ USER_CHARGES
       32        1        3 1
       33        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT              1 RESIDUE    0 **** ROOT      0
+       1 DT              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT
 32 33 1 0 1
@@ -963,7 +963,7 @@ USER_CHARGES
       32        1        3 1
       33        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT              1 RESIDUE    0 **** ROOT      0
+       1 DT              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT
 32 33 1 0 1
@@ -1037,7 +1037,7 @@ USER_CHARGES
       32        1        3 1
       33        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT              1 RESIDUE    0 **** ROOT      0
+       1 DT              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT
 32 33 1 0 1
@@ -1111,7 +1111,7 @@ USER_CHARGES
       32        1        3 1
       33        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT              1 RESIDUE    0 **** ROOT      0
+       1 DT              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT
 32 33 1 0 1
@@ -1185,7 +1185,7 @@ USER_CHARGES
       32        1        3 1
       33        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT              1 RESIDUE    0 **** ROOT      0
+       1 DT              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT
 32 33 1 0 1
@@ -1259,7 +1259,7 @@ USER_CHARGES
       32        1        3 1
       33        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT              1 RESIDUE    0 **** ROOT      0
+       1 DT              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT
 32 33 1 0 1
@@ -1333,7 +1333,7 @@ USER_CHARGES
       32        1        3 1
       33        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT              1 RESIDUE    0 **** ROOT      0
+       1 DT              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT
 32 33 1 0 1
@@ -1407,7 +1407,7 @@ USER_CHARGES
       32        1        3 1
       33        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT              1 RESIDUE    0 **** ROOT      0
+       1 DT              1 RESIDUE    0 **** ****      0 ROOT
 @<TRIPOS>MOLECULE
 DT3
 33 34 1 0 1
@@ -1483,4 +1483,4 @@ USER_CHARGES
       33        1        3 1
       34        1        4 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DT3             1 RESIDUE    0 **** ROOT      0
+       1 DT3             1 RESIDUE    0 **** ****      0 ROOT

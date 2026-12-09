@@ -1330,26 +1330,26 @@ USER_CHARGES
      685      606      608 1
      686      606      609 1
 @<TRIPOS>SUBSTRUCTURE
-       1 DA5             1 RESIDUE    0 **** ROOT      1
-       2 DA             31 RESIDUE    0 **** ROOT      2
-       3 DA             63 RESIDUE    0 **** ROOT      2
-       4 DA             95 RESIDUE    0 **** ROOT      2
-       5 DA            127 RESIDUE    0 **** ROOT      2
-       6 DA            159 RESIDUE    0 **** ROOT      2
-       7 DA            191 RESIDUE    0 **** ROOT      2
-       8 DA            223 RESIDUE    0 **** ROOT      2
-       9 DA            255 RESIDUE    0 **** ROOT      2
-      10 DA3           287 RESIDUE    0 **** ROOT      1
-      11 DT5           320 RESIDUE    0 **** ROOT      1
-      12 DT            350 RESIDUE    0 **** ROOT      2
-      13 DT            382 RESIDUE    0 **** ROOT      2
-      14 DT            414 RESIDUE    0 **** ROOT      2
-      15 DT            446 RESIDUE    0 **** ROOT      2
-      16 DT            478 RESIDUE    0 **** ROOT      2
-      17 DT            510 RESIDUE    0 **** ROOT      2
-      18 DT            542 RESIDUE    0 **** ROOT      2
-      19 DT            574 RESIDUE    0 **** ROOT      2
-      20 DT3           606 RESIDUE    0 **** ROOT      1
+       1 DA5             1 RESIDUE    0 **** ****      1 ROOT
+       2 DA             31 RESIDUE    0 **** ****      2 ROOT
+       3 DA             63 RESIDUE    0 **** ****      2 ROOT
+       4 DA             95 RESIDUE    0 **** ****      2 ROOT
+       5 DA            127 RESIDUE    0 **** ****      2 ROOT
+       6 DA            159 RESIDUE    0 **** ****      2 ROOT
+       7 DA            191 RESIDUE    0 **** ****      2 ROOT
+       8 DA            223 RESIDUE    0 **** ****      2 ROOT
+       9 DA            255 RESIDUE    0 **** ****      2 ROOT
+      10 DA3           287 RESIDUE    0 **** ****      1 ROOT
+      11 DT5           320 RESIDUE    0 **** ****      1 ROOT
+      12 DT            350 RESIDUE    0 **** ****      2 ROOT
+      13 DT            382 RESIDUE    0 **** ****      2 ROOT
+      14 DT            414 RESIDUE    0 **** ****      2 ROOT
+      15 DT            446 RESIDUE    0 **** ****      2 ROOT
+      16 DT            478 RESIDUE    0 **** ****      2 ROOT
+      17 DT            510 RESIDUE    0 **** ****      2 ROOT
+      18 DT            542 RESIDUE    0 **** ****      2 ROOT
+      19 DT            574 RESIDUE    0 **** ****      2 ROOT
+      20 DT3           606 RESIDUE    0 **** ****      1 ROOT
 @<TRIPOS>HEADTAIL
 0 0
 O3' 1
