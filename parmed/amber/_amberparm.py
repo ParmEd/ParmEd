@@ -286,15 +286,21 @@ class AmberParm(AmberFormat, Structure):
             return struct
         if struct.unknown_functional:
             raise TypeError('Cannot instantiate an AmberParm from unknown functional')
-        if (struct.urey_bradleys or struct.impropers or
-                struct.trigonal_angles or struct.pi_torsions or
-                struct.out_of_plane_bends or struct.stretch_bends or
-                struct.torsion_torsions or struct.multipole_frames):
-            if (struct.trigonal_angles or struct.pi_torsions or
-                    struct.out_of_plane_bends or struct.torsion_torsions or
-                    struct.multipole_frames or struct.stretch_bends):
-                raise TypeError('AmberParm does not support all of the '
-                                'parameters defined in the input Structure')
+        unsupported = [
+            name for name, terms in (
+                ('trigonal angles', struct.trigonal_angles),
+                ('pi torsions', struct.pi_torsions),
+                ('out-of-plane bends', struct.out_of_plane_bends),
+                ('torsion-torsions', struct.torsion_torsions),
+                ('multipole frames', struct.multipole_frames),
+                ('stretch bends', struct.stretch_bends),
+            ) if terms
+        ]
+        if unsupported:
+            raise TypeError('AmberParm does not support all of the parameters '
+                            'defined in the input Structure. Unsupported interactions: '
+                            + ', '.join(unsupported))
+        if struct.urey_bradleys or struct.impropers:
             # Maybe it just has CHARMM parameters?
             raise TypeError('AmberParm does not support all of the parameters '
                             'defined in the input Structure. Try ChamberParm')
