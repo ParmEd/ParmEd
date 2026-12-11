@@ -453,7 +453,7 @@ class CharmmPsfFile(Structure):
         a1 = self.atoms[a1idx]
         a2 = self.atoms[a2idx]
         for a3 in a1.bond_partners + a2.bond_partners:
-            if a3 not in (a1, a2):
+            if a3 not in (a1, a2) and not isinstance(a3, (ExtraPoint, DrudeAtom)):
                 break
         else:
             raise CharmmError("Could not find a third atom to define in the LocalCoordinatesFrame")

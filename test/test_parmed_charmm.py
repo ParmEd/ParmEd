@@ -136,6 +136,31 @@ class TestCharmmCoords(TestCharmmBase):
 class TestCharmmPsf(TestCharmmBase):
     """ Test CHARMM PSF file capabilities """
 
+    def test_colinear_lonepair_frame(self):
+        # The first host is bonded to both the lone pair itself and a Drude.
+        # The second host supplies the third atom for the frame.
+        cpsf = psf.CharmmPsfFile(StringIO("""PSF DRUDE
+
+5 !NATOM
+1 SEG 1 RES LP1 LP  0.0  0.0 0  0.0 0.0
+2 SEG 1 RES C2  CT  0.0 11.6 0 -1.0 1.3
+3 SEG 1 RES DC2 DR  0.0  0.4 0  0.0 0.0
+4 SEG 1 RES C3  CT  0.0 12.0 0  0.0 0.0
+5 SEG 1 RES C1  CT  0.0 12.0 0  0.0 0.0
+
+4 !NBOND: bonds
+2 1  2 3  2 4  4 5
+
+1 3 !NUMLP NUMLPH
+2 1 F 1.89 0.0 0.0
+1 2 4
+
+"""))
+        self.assertIsInstance(cpsf.atoms[0], ExtraPoint)
+        self.assertIsInstance(cpsf.atoms[2], DrudeAtom)
+        frame = cpsf.atoms[0].frame_type
+        self.assertEqual(frame.get_atoms(), (cpsf.atoms[1], cpsf.atoms[3], cpsf.atoms[4]))
+
     def test_private_internals(self):
         """ Test private internal functions for CHARMM psf file """
         # _catchindexerror
