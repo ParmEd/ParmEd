@@ -455,6 +455,37 @@ class TestCharmmPsf(TestCharmmBase):
         self.assertEqual(len(cpsf.cmaps), 447)
         self.assertEqual(cpsf.residues[281].insertion_code, 'A')
 
+    def test_write_inscode_psf(self):
+        """ Test writing PSF files preserves residue insertion codes """
+        cpsf = psf.CharmmPsfFile(get_fn('4TVP-dmj_wat-ion.psf'))
+        out = StringIO()
+        cpsf.save(out, format='psf')
+        out.seek(0)
+        cpsf2 = psf.CharmmPsfFile(out)
+        self.assertEqual(len(cpsf2.residues), len(cpsf.residues))
+        self.assertEqual(
+            [(r.number, r.insertion_code) for r in cpsf2.residues],
+            [(r.number, r.insertion_code) for r in cpsf.residues],
+        )
+
+        # Verify EXT and non-EXT, CHARMM integer and XPLOR string atom types
+        for ext in (True, False):
+            for atom_type in ('CT1', 1):
+                struct = pmd.Structure()
+                if not ext:
+                    struct.flags = ['XPLOR'] if isinstance(atom_type, str) else []
+                struct.add_atom(pmd.Atom(name='CA', type=atom_type, mass=12.011), 'ALA', 221, inscode='')
+                struct.add_atom(pmd.Atom(name='CA', type=atom_type, mass=12.011), 'ALA', 221, inscode='A')
+                struct.add_atom(pmd.Atom(name='CA', type=atom_type, mass=12.011), 'ALA', 221, inscode='B')
+                buf = StringIO()
+                struct.save(buf, format='psf')
+                buf.seek(0)
+                reloaded = psf.CharmmPsfFile(buf)
+                self.assertEqual(
+                    [(r.number, r.insertion_code) for r in reloaded.residues],
+                    [(221, ''), (221, 'A'), (221, 'B')],
+                )
+
     @unittest.skipUnless(HAS_GROMACS, "Cannot run GROMACS tests without GROMACS")
     def test_from_structure(self):
         """ Tests the CharmmPsfFile.from_structure constructor """
