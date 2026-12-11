@@ -2,10 +2,13 @@
 Tests the functionality in the tinker subpackage
 """
 import numpy as np
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from utils import get_fn
 import unittest
 import parmed as pmd
 from parmed.tinker import parameterfile, system, tinkerfiles
+from parmed.exceptions import FormatNotFound
 
 class TestTinkerFiles(unittest.TestCase):
 
@@ -124,6 +127,13 @@ class TestTinkerFiles(unittest.TestCase):
         # don't load a PDB file
         for atom in xyz2.view[:,'Na+']:
             self.assertEqual(atom.atomic_number, pmd.periodic_table.AtomicNum['Na'])
+
+    def test_xyz_residue_only_sequence(self):
+        with TemporaryDirectory() as temporary:
+            sequence = Path(temporary) / 'example.seq'
+            sequence.write_text('A 1\nALA GLY\n')
+            with self.assertRaisesRegex(FormatNotFound, 'requires an atom-resolved structure'):
+                tinkerfiles.XyzFile(get_fn('nma.xyz'), seq=str(sequence))
 
     def test_dyn(self):
         """ Tests parsing Tinker DYN files """
