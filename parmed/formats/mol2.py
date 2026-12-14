@@ -520,7 +520,7 @@ class Mol2File(metaclass=FileFormatType):
                 res2.tail = res2[idx2]
         elif not multires_structure:
             if not structure:
-                restemp.add_bond(a1-1, a2-1, order)
+                restemp.add_bond(atom1.idx, atom2.idx, order)
         else:
             # Same residue, add the bond
             offset = atom1.residue[0].idx

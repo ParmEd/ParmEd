@@ -2167,6 +2167,27 @@ class TestMol2File(FileIOTestCase):
             if atom.name == '****':
                 self.assertEqual(atom.atomic_number, 1)
 
+    def test_mol2_bonds_with_reordered_atom_ids(self):
+        """Bond endpoints refer to atom IDs, independent of ATOM record order."""
+        data = """@<TRIPOS>MOLECULE
+LIG
+3 2 1 0 0
+SMALL
+NO_CHARGES
+@<TRIPOS>ATOM
+2 C2  1.5 0.0 0.0 C.3 1 LIG
+1 C1  0.0 0.0 0.0 C.2 1 LIG
+3 O1 -1.2 0.0 0.0 O.2 1 LIG
+@<TRIPOS>BOND
+1 1 3 2
+2 1 2 1
+"""
+        for structure in (False, True):
+            mol = formats.Mol2File.parse(StringIO(data), structure=structure)
+            bonds = {frozenset((b.atom1.name, b.atom2.name)): b.order for b in mol.bonds}
+            self.assertEqual(bonds, {frozenset(('C1', 'O1')): 2.0,
+                                     frozenset(('C1', 'C2')): 1.0})
+
     def test_mol2_bond_order(self):
         """ Tests that mol2 file parsing remembers bond order/type """
         mol2 = formats.Mol2File.parse(get_fn('multimol.mol2'))[0]
