@@ -175,6 +175,48 @@ class TestReadParm(FileIOTestCase):
         for a1, a2 in zip(parm.atoms, parm2.atoms):
             self.assertEqual(a1.atomic_number, a2.atomic_number)
 
+    def _reload_without_atomic_numbers(self, parm, delete):
+        """ Writes parm without ATOMIC_NUMBER (or with -1 entries) and reloads it """
+        fn = self.get_fn('with_atomic_number.parm7', written=True)
+        parm.write_parm(fn)
+        # Edit the raw sections only, so the bond lists stay as written
+        raw = readparm.AmberFormat(fn)
+        if delete:
+            raw.delete_flag('ATOMIC_NUMBER')
+        else:
+            raw.parm_data['ATOMIC_NUMBER'] = [-1] * len(parm.atoms)
+        fn = self.get_fn('no_atomic_number.parm7', written=True)
+        raw.write_parm(fn)
+        parm2 = readparm.LoadParm(fn)
+        self.assertEqual('ATOMIC_NUMBER' in parm2.parm_data, not delete)
+        return parm2
+
+    def test_atomic_numbers_from_repartitioned_masses(self):
+        """ Elements inferred from masses survive hydrogen mass repartitioning """
+        from parmed.tools import HMassRepartition
+        reference = [a.atomic_number for a in readparm.LoadParm(get_fn('ala3_solv.parm7')).atoms]
+        self.assertIn(1, reference)
+        self.assertIn(8, reference)
+        for delete in (True, False):
+            for hmass, dowater in ((3.024, True), (3.024, False), (4.032, True)):
+                parm = readparm.LoadParm(get_fn('ala3_solv.parm7'))
+                args = (hmass, 'dowater') if dowater else (hmass,)
+                HMassRepartition(parm, *args).execute()
+                parm2 = self._reload_without_atomic_numbers(parm, delete)
+                self.assertEqual([a.atomic_number for a in parm2.atoms], reference,
+                                 msg=f'hmass={hmass} dowater={dowater} delete={delete}')
+
+    def test_atomic_numbers_from_deuterated_masses(self):
+        """ Deuterated hydrogens do not change the inferred heavy-atom elements """
+        parm = readparm.LoadParm(get_fn('ala3_solv.parm7'))
+        reference = [a.atomic_number for a in parm.atoms]
+        for atom in parm.atoms:
+            if atom.atomic_number == 1:
+                atom.mass = 2.014
+        parm.remake_parm()
+        parm2 = self._reload_without_atomic_numbers(parm, True)
+        self.assertEqual([a.atomic_number for a in parm2.atoms], reference)
+
     @unittest.skipUnless(has_openmm, 'Cannot test without OpenMM')
     def test_change_detection(self):
         """ Test the is_changed function on AmberParm """
