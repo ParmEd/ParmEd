@@ -1548,6 +1548,7 @@ class TestAmberParmActions(FileIOTestCase, TestCaseRelative):
         self.assertTrue('RESIDUE_ICODE' in parm.flag_list)
         self.assertTrue('ATOM_ELEMENT' in parm.flag_list)
         self.assertTrue('RESIDUE_NUMBER' in parm.flag_list)
+        self.assertEqual(parm.formats['RESIDUE_NUMBER'].format, '20I4')
         self.assertTrue('RESIDUE_CHAINID' in parm.flag_list)
         self.assertTrue('ATOM_OCCUPANCY' in parm.flag_list)
         self.assertTrue('ATOM_BFACTOR' in parm.flag_list)
@@ -1651,6 +1652,52 @@ class TestAmberParmActions(FileIOTestCase, TestCaseRelative):
         act = PT.addPDB(parm, self.get_fn('4lzt_NoNO3.pdb'))
         str(act)
         act.execute()
+
+    def test_add_pdb_large_residue_numbers(self):
+        """ Test addPDB with >9999 residues uses 10I8 format and round-trips cleanly """
+        from parmed import Atom, AtomType, Structure
+
+        nres = 10002
+        struct = Structure()
+        atype = AtomType('OW', 1, 16.0, 8, charge=0.0)
+        atype.set_lj_params(0.15, 1.76)
+        pdb_lines = []
+        for i in range(1, nres + 1):
+            atom = Atom(name='O', type='OW', charge=0.0, mass=16.0, atomic_number=8)
+            atom.atom_type = atype
+            struct.add_atom(atom, resname='WAT', resnum=i)
+            pdb_lines.append(
+                f'ATOM  {i % 100000:5d}  O   WAT A{i % 10000:4d}    '
+                f'{0.0:8.3f}{0.0:8.3f}{0.0:8.3f}  1.00  0.00           O\n'
+            )
+        pdb_lines.append('END\n')
+        pdb_fn = self.get_fn('large_resnum.pdb', written=True)
+        with open(pdb_fn, 'w') as f:
+            f.writelines(pdb_lines)
+
+        parm = AmberParm.from_structure(struct)
+        PT.addPDB(parm, pdb_fn).execute()
+        self.assertEqual(parm.formats['RESIDUE_NUMBER'].format, '10I8')
+        self.assertEqual(parm.parm_data['RESIDUE_NUMBER'][-5:], [9998, 9999, 10000, 10001, 10002])
+
+        prm_fn = self.get_fn('large_resnum.parm7', written=True)
+        parm.write_parm(prm_fn)
+        reloaded = AmberParm(prm_fn)
+        self.assertEqual(reloaded.formats['RESIDUE_NUMBER'].format, '10I8')
+        self.assertEqual(len(reloaded.parm_data['RESIDUE_NUMBER']), nres)
+        self.assertEqual(reloaded.parm_data['RESIDUE_NUMBER'][-5:], [9998, 9999, 10000, 10001, 10002])
+
+        # Also verify _xfer_residue_info upgrades 20I4 to 10I8 if numbers exceed 9999 later
+        small_parm = copy(gasparm)
+        PT.addPDB(small_parm, self.get_fn('trx.pdb')).execute()
+        self.assertEqual(small_parm.formats['RESIDUE_NUMBER'].format, '20I4')
+        small_parm.residues[-1].number = 10005
+        small_parm.remake_parm()
+        self.assertEqual(small_parm.formats['RESIDUE_NUMBER'].format, '10I8')
+        small_fn = self.get_fn('upgraded_resnum.parm7', written=True)
+        small_parm.write_parm(small_fn)
+        reloaded_small = AmberParm(small_fn)
+        self.assertEqual(reloaded_small.parm_data['RESIDUE_NUMBER'][-1], 10005)
 
     def test_h_mass_repartition(self):
         """ Test HMassRepartition on AmberParm """
@@ -3020,6 +3067,7 @@ class TestChamberParmActions(FileIOTestCase, TestCaseRelative):
         self.assertTrue('RESIDUE_ICODE' in parm.flag_list)
         self.assertTrue('ATOM_ELEMENT' in parm.flag_list)
         self.assertTrue('RESIDUE_NUMBER' in parm.flag_list)
+        self.assertEqual(parm.formats['RESIDUE_NUMBER'].format, '20I4')
         self.assertTrue('RESIDUE_CHAINID' in parm.flag_list)
         self.assertTrue(len(parm.parm_data['RESIDUE_ICODE']), parm.ptr('nres'))
         self.assertTrue(len(parm.parm_data['ATOM_ELEMENT']), parm.ptr('natom'))
@@ -3043,6 +3091,7 @@ class TestChamberParmActions(FileIOTestCase, TestCaseRelative):
         self.assertFalse('RESIDUE_ICODE' in parm.flag_list)
         self.assertFalse('ATOM_ELEMENT' in parm.flag_list)
         self.assertTrue('RESIDUE_NUMBER' in parm.flag_list)
+        self.assertEqual(parm.formats['RESIDUE_NUMBER'].format, '20I4')
         self.assertTrue('RESIDUE_CHAINID' in parm.flag_list)
 
     def test_h_mass_repartition(self):
@@ -3484,6 +3533,7 @@ class TestAmoebaParmActions(FileIOTestCase, TestCaseRelative):
         self.assertTrue('RESIDUE_ICODE' in parm.flag_list)
         self.assertTrue('ATOM_ELEMENT' in parm.flag_list)
         self.assertTrue('RESIDUE_NUMBER' in parm.flag_list)
+        self.assertEqual(parm.formats['RESIDUE_NUMBER'].format, '20I4')
         self.assertTrue('RESIDUE_CHAINID' in parm.flag_list)
         self.assertTrue(len(parm.parm_data['RESIDUE_ICODE']), parm.ptr('nres'))
         self.assertTrue(len(parm.parm_data['ATOM_ELEMENT']), parm.ptr('natom'))
@@ -3506,6 +3556,7 @@ class TestAmoebaParmActions(FileIOTestCase, TestCaseRelative):
         self.assertTrue('RESIDUE_ICODE' in parm.flag_list)
         self.assertTrue('ATOM_ELEMENT' in parm.flag_list)
         self.assertTrue('RESIDUE_NUMBER' in parm.flag_list)
+        self.assertEqual(parm.formats['RESIDUE_NUMBER'].format, '20I4')
         self.assertTrue('RESIDUE_CHAINID' in parm.flag_list)
         self.assertTrue(len(parm.parm_data['RESIDUE_ICODE']), parm.ptr('nres'))
         self.assertTrue(len(parm.parm_data['ATOM_ELEMENT']), parm.ptr('natom'))
@@ -3532,6 +3583,7 @@ class TestAmoebaParmActions(FileIOTestCase, TestCaseRelative):
         self.assertFalse('RESIDUE_ICODE' in parm.flag_list)
         self.assertFalse('ATOM_ELEMENT' in parm.flag_list)
         self.assertTrue('RESIDUE_NUMBER' in parm.flag_list)
+        self.assertEqual(parm.formats['RESIDUE_NUMBER'].format, '20I4')
         self.assertTrue('RESIDUE_CHAINID' in parm.flag_list)
 
     def test_h_mass_repartition(self):
