@@ -43,7 +43,7 @@ data, and this class is appropriate for use with those files.
 In most cases, however, this simply serves as a base class, along with
 :class:`Structure <parmed.structure.Structure>`, for the *prmtop* parsers.
 
-An example using this class on `one of the test files in the ParmEd repostory
+An example using this class on `one of the test files in the ParmEd repository
 <https://github.com/swails/ParmEd/blob/master/test/files/cSPCE.mdl>`_ is shown
 below::
 
