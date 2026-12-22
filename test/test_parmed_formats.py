@@ -873,6 +873,12 @@ class TestPDBStructure(FileIOTestCase):
                                    pdbfile.get_coordinates('all'))
         self._compareInputOutputPDBs(pdbfile, pdbfile2)
 
+        coords = pdbfile.get_coordinates('all')[1:3]
+        output = StringIO()
+        pdbfile.write_pdb(output, altlocs='occupancy', coordinates=coords)
+        output.seek(0)
+        np.testing.assert_allclose(read_PDB(output).get_coordinates('all'), coords)
+
     def test_ter_cards(self):
         """ Tests that the addition of TER cards is correct in PDB writing """
         pdbfile = read_PDB(get_fn('ala_ala_ala.pdb'))
@@ -1691,6 +1697,12 @@ class TestCIFStructure(FileIOTestCase):
         self.assertEqual(pdbfile2.get_coordinates('all').shape, (20, 451, 3))
         np.testing.assert_allclose(pdbfile2.get_coordinates('all'),
                                    cif.get_coordinates('all'))
+
+        coords = cif.get_coordinates('all')[1:3]
+        output = StringIO()
+        cif.write_cif(output, altlocs='occupancy', coordinates=coords)
+        output.seek(0)
+        np.testing.assert_allclose(read_CIF(output).get_coordinates('all'), coords)
         # Now check parsing and error handling for sample CIF files with
         # multiple models
         cif = formats.CIFFile.parse(get_fn('model.cif'))
