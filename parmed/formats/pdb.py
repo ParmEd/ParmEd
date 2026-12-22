@@ -1000,6 +1000,8 @@ class PDBFile(metaclass=FileFormatType):
                     if item.occupancy > occ:
                         occ = item.occupancy
                         a = item
+                if a is atom:
+                    return atom, dict(), coords[atom.idx]
                 return a, dict(), [a.xx, a.xy, a.xz]
         else:
             assert False, 'Should not be here'
@@ -1688,6 +1690,8 @@ class CIFFile(metaclass=FileFormatType):
                     if item.occupancy > occ:
                         occ = item.occupancy
                         a = item
+                if a is atom:
+                    return atom, dict(), coords[atom.idx]
                 return a, dict(), [a.xx, a.xy, a.xz]
         else:
             assert False, 'Should not be here'
