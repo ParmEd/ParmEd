@@ -837,12 +837,27 @@ class TestAmberParm(FileIOTestCase, TestCaseRelative, QuantityTestCase):
         self.assertTrue(has_cmmotion)
         self.assertEqual(system.getNumConstraints(), parm.ptr('nbonh'))
         totmass = 0
+        is_water = [r.name == 'WAT' for r in parm.residues]
         for i, atom in enumerate(parm.atoms):
             mass = system.getParticleMass(i).value_in_unit(u.daltons)
             totmass += mass
             if atom.element == 1:
-                self.assertAlmostEqual(mass, 3)
+                expected_h_mass = atom.mass if is_water[atom.residue.idx] else 3
+                self.assertAlmostEqual(mass, expected_h_mass)
+            elif is_water[atom.residue.idx]:
+                self.assertAlmostEqual(mass, atom.mass)
         self.assertAlmostEqual(totmass, sum(parm.parm_data['MASS']))
+        # With rigidWater=False, flexible water hydrogens are also repartitioned
+        sys_flex_wat = parm.createSystem(nonbondedMethod=app.CutoffPeriodic,
+                                         nonbondedCutoff=20.0*u.angstroms,
+                                         constraints=app.HBonds, rigidWater=False,
+                                         flexibleConstraints=False,
+                                         hydrogenMass=3.00*u.daltons)
+        for i, atom in enumerate(parm.atoms):
+            if atom.element == 1:
+                self.assertAlmostEqual(
+                    sys_flex_wat.getParticleMass(i).value_in_unit(u.daltons), 3
+                )
         # Now do rigid water and not flexible constraints, but no other constraints
         system = parm.createSystem(nonbondedMethod=app.CutoffPeriodic,
                                    nonbondedCutoff=20*u.angstroms,
@@ -1543,11 +1558,15 @@ class TestChamberParm(TestCaseRelative):
         self.assertTrue(has_cmmotion)
         self.assertEqual(system.getNumConstraints(), parm.ptr('nbonh'))
         totmass = 0
+        is_water = [r.name in ('WAT', 'TIP3') for r in parm.residues]
         for i, atom in enumerate(parm.atoms):
             mass = system.getParticleMass(i).value_in_unit(u.daltons)
             totmass += mass
             if atom.element == 1:
-                self.assertAlmostEqual(mass, 3)
+                expected_h_mass = atom.mass if is_water[atom.residue.idx] else 3
+                self.assertAlmostEqual(mass, expected_h_mass)
+            elif is_water[atom.residue.idx]:
+                self.assertAlmostEqual(mass, atom.mass)
         self.assertAlmostEqual(totmass, sum(parm.parm_data['MASS']), places=6)
         # Trap some illegal options
         self.assertRaises(ValueError, lambda:
