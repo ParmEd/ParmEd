@@ -2081,7 +2081,8 @@ class Structure:
         hydrogenMass : float or mass quantity = None
             If not None, hydrogen masses will be changed to this mass and the
             difference subtracted from the attached heavy atom (hydrogen mass
-            repartitioning)
+            repartitioning). Rigid water molecules are skipped when
+            ``rigidWater`` is True, matching ``openmm.app.ForceField.createSystem``.
         ewaldErrorTolerance : float=0.0005
             When using PME or Ewald, the Ewald parameters will be calculated
             from this value
@@ -2117,7 +2118,10 @@ class Structure:
                 hydrogenMass = hydrogenMass.value_in_unit(u.dalton)
             if hydrogenMass <= 0:
                 raise ValueError('Hydrogen mass must be positive')
+            is_water = _settler(self) if rigidWater else None
             for atom in self.atoms:
+                if is_water is not None and is_water[atom.residue.idx]:
+                    continue
                 if atom.element == 1:
                     heavy_atom = None
                     for a2 in atom.bond_partners:
