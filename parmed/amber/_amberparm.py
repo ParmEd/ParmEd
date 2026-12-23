@@ -576,13 +576,15 @@ class AmberParm(AmberFormat, Structure):
         if self.combining_rule not in ('lorentz', 'geometric'):
             return
         ntypes = pd['POINTERS'][PrmtopPointers.NTYPES]
+        if len(self.LJ_radius) < ntypes or len(self.LJ_depth) < ntypes:
+            return
         nbidx = pd['NONBONDED_PARM_INDEX']
         acoef = pd['LENNARD_JONES_ACOEF']
         bcoef = pd['LENNARD_JONES_BCOEF']
         has_14 = ('LENNARD_JONES_14_ACOEF' in pd and
                   'LENNARD_JONES_14_BCOEF' in pd and
-                  bool(getattr(self, 'LJ_14_radius', None)) and
-                  bool(getattr(self, 'LJ_14_depth', None)))
+                  len(getattr(self, 'LJ_14_radius', ())) >= ntypes and
+                  len(getattr(self, 'LJ_14_depth', ())) >= ntypes)
         acoef14 = pd['LENNARD_JONES_14_ACOEF'] if has_14 else None
         bcoef14 = pd['LENNARD_JONES_14_BCOEF'] if has_14 else None
 
@@ -601,20 +603,25 @@ class AmberParm(AmberFormat, Structure):
         one_sixth = 1.0 / 6.0
 
         def _pair_ab(i, j):
-            idx = nbidx[ntypes * i + j] - 1
-            if idx < 0:
+            pos = ntypes * i + j
+            if pos >= len(nbidx):
                 return None
-            return (acoef[idx], bcoef[idx],
-                    acoef14[idx] if has_14 else None,
-                    bcoef14[idx] if has_14 else None)
+            idx = nbidx[pos] - 1
+            if idx < 0 or idx >= len(acoef) or idx >= len(bcoef):
+                return None
+            a14 = acoef14[idx] if (has_14 and idx < len(acoef14)) else None
+            b14 = bcoef14[idx] if (has_14 and idx < len(bcoef14)) else None
+            return (acoef[idx], bcoef[idx], a14, b14)
 
         def _invert_ab(a, b):
-            if a <= 0.0 or b <= 0.0:
+            if a is None or b is None or a <= 0.0 or b <= 0.0:
                 return 0.0, 0.0
             factor = 2.0 * a / b
             return pow(factor, one_sixth), b / (2.0 * factor)
 
         def _is_modified(a, b, rij, wdij):
+            if a is None or b is None:
+                return False
             if a == 0 or b == 0:
                 return a != 0 or b != 0 or (wdij != 0 and rij != 0)
             return (abs((a - (wdij * rij**12)) / a) > 1e-6 or
@@ -641,7 +648,7 @@ class AmberParm(AmberFormat, Structure):
                         rij14 = 2.0 * sqrt(self.LJ_14_radius[i] * self.LJ_14_radius[j])
                     wdij14 = sqrt(self.LJ_14_depth[i] * self.LJ_14_depth[j])
                     mod_14 = _is_modified(a14, b14, rij14, wdij14)
-                if not (mod_nb or mod_14):
+                if not mod_nb:
                     continue
                 rmin_ij, eps_ij = _invert_ab(a, b)
                 if has_14:

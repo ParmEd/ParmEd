@@ -286,6 +286,8 @@ class TopFromStructureMixin:
                 not getattr(struct, 'LJ_depth', None)):
             return struct
         ntypes = pd['POINTERS'][0] if 'NTYPES' not in getattr(struct, 'pointers', {}) else struct.pointers['NTYPES']
+        if len(struct.LJ_radius) < ntypes or len(struct.LJ_depth) < ntypes:
+            return struct
         nbidx = pd['NONBONDED_PARM_INDEX']
         acoef = pd['LENNARD_JONES_ACOEF']
         bcoef = pd['LENNARD_JONES_BCOEF']
@@ -296,8 +298,9 @@ class TopFromStructureMixin:
         def _nb_sig(i):
             row = []
             for u in used_nbs:
-                idx = nbidx[ntypes * i + u] - 1
-                if idx < 0:
+                pos = ntypes * i + u
+                idx = (nbidx[pos] - 1) if pos < len(nbidx) else -1
+                if idx < 0 or idx >= len(acoef) or idx >= len(bcoef) or acoef[idx] is None or bcoef[idx] is None:
                     row.append((None, None))
                 else:
                     row.append((round(acoef[idx], 8), round(bcoef[idx], 8)))

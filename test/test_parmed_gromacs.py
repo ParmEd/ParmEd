@@ -791,29 +791,29 @@ class TestGromacsTop(FileIOTestCase):
 
         # 2. Subset split via addLJType + changeLJPair sharing the same 4-char AMBER_ATOM_TYPE
         parm_split = load_file(get_fn('ash.parm7'), get_fn('ash.rst7'))
-        self.assertEqual(parm_split.atoms[1].type, parm_split.atoms[2].type)
-        orig_hc_type = parm_split.atoms[1].type
-        addLJType(parm_split, '@2').execute()
-        changeLJPair(parm_split, '@2', '@O', 3.10, 0.09).execute()
+        self.assertEqual(parm_split.atoms[0].type, parm_split.atoms[2].type)
+        orig_hc_type = parm_split.atoms[0].type
+        addLJType(parm_split, '@1').execute()
+        changeLJPair(parm_split, '@1', '@O', 3.10, 0.09).execute()
 
         top_split = self.get_fn('ash_split_nbfix.top', written=True)
         parm_split.save(top_split, overwrite=True)
         # Source AmberParm atom.type must remain untouched
-        self.assertEqual(parm_split.atoms[1].type, orig_hc_type)
+        self.assertEqual(parm_split.atoms[0].type, orig_hc_type)
         self.assertEqual(parm_split.atoms[2].type, orig_hc_type)
 
         gmx_split = load_file(top_split)
         self.assertTrue(gmx_split.has_NBFIX())
-        self.assertNotEqual(gmx_split.atoms[1].type, gmx_split.atoms[2].type)
-        split_t = gmx_split.atoms[1].type
+        self.assertNotEqual(gmx_split.atoms[0].type, gmx_split.atoms[2].type)
+        split_t = gmx_split.atoms[0].type
         untouched_t = gmx_split.atoms[2].type
         self.assertIn((split_t, o_t), gmx_split.parameterset.nbfix_types)
         self.assertNotIn((untouched_t, o_t), gmx_split.parameterset.nbfix_types)
         assert np.allclose(gmx_split.parameterset.nbfix_types[(split_t, o_t)], (0.09, 3.10), rtol=1e-5)
 
-        # 3.Programmatic add_nbfix on AtomType (#917) and filtering out unused atom types (#1415)
+        # 3. Programmatic add_nbfix on AtomType (#917) and filtering out unused atom types (#1415)
         gmx_prog = load_file(top_mem)
-        gmx_prog.atoms[1].atom_type.add_nbfix('UNUSED_DUMMY_TYPE', 3.0, 0.1)
+        gmx_prog.atoms[0].atom_type.add_nbfix('UNUSED_DUMMY_TYPE', 3.0, 0.1)
         top_prog = self.get_fn('ash_nbfix_prog.top', written=True)
         gmx_prog.write(top_prog)
         with open(top_prog) as fh:
