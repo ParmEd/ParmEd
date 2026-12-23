@@ -19,7 +19,8 @@ from ..residue import ALLION_NAMES, SOLVENT_NAMES
 from ..structure import Structure, needs_openmm
 from ..topologyobjects import (Angle, AngleType, Atom, AtomList, AtomType,
                                Bond, BondType, Dihedral, DihedralType,
-                               DihedralTypeList, ExtraPoint, Cmap, CmapType)
+                               DihedralTypeList, ExtraPoint, Cmap, CmapType,
+                               UnassignedAtomType)
 from ..vec3 import Vec3
 from .amberformat import AmberFormat
 from .asciicrd import AmberAsciiRestart
@@ -556,6 +557,138 @@ class AmberParm(AmberFormat, Structure):
             except AttributeError:
                 depth14 = radius14 = None
             atom.atom_type.set_lj_params(depth, radius, depth14, radius14)
+        self._populate_nbfix_from_tables()
+
+    #===================================================
+
+    def _populate_nbfix_from_tables(self):
+        """
+        Populates ``atom.atom_type.nbfix`` from off-diagonal entries in
+        ``LENNARD_JONES_ACOEF`` / ``LENNARD_JONES_BCOEF`` (and 1-4 tables when
+        present) whenever ``atom.type`` names map unambiguously to LJ rows.
+        """
+        pd = self.parm_data
+        if ('NONBONDED_PARM_INDEX' not in pd or
+                'LENNARD_JONES_ACOEF' not in pd or
+                'LENNARD_JONES_BCOEF' not in pd or
+                not self.LJ_radius or not self.LJ_depth):
+            return
+        if self.combining_rule not in ('lorentz', 'geometric'):
+            return
+        ntypes = pd['POINTERS'][PrmtopPointers.NTYPES]
+        nbidx = pd['NONBONDED_PARM_INDEX']
+        acoef = pd['LENNARD_JONES_ACOEF']
+        bcoef = pd['LENNARD_JONES_BCOEF']
+        has_14 = ('LENNARD_JONES_14_ACOEF' in pd and
+                  'LENNARD_JONES_14_BCOEF' in pd and
+                  bool(getattr(self, 'LJ_14_radius', None)) and
+                  bool(getattr(self, 'LJ_14_depth', None)))
+        acoef14 = pd['LENNARD_JONES_14_ACOEF'] if has_14 else None
+        bcoef14 = pd['LENNARD_JONES_14_BCOEF'] if has_14 else None
+
+        nb_to_types = {}
+        type_to_nbs = {}
+        for atom in self.atoms:
+            if atom.atom_type is not None and atom.atom_type is not UnassignedAtomType:
+                atom.atom_type.nbfix = {}
+            if 1 <= atom.nb_idx <= ntypes:
+                nb_to_types.setdefault(atom.nb_idx - 1, set()).add(atom.type)
+                type_to_nbs.setdefault(atom.type, set()).add(atom.nb_idx - 1)
+        if not nb_to_types:
+            return
+
+        used_nbs = sorted(nb_to_types.keys())
+        one_sixth = 1.0 / 6.0
+
+        def _pair_ab(i, j):
+            idx = nbidx[ntypes * i + j] - 1
+            if idx < 0:
+                return None
+            return (acoef[idx], bcoef[idx],
+                    acoef14[idx] if has_14 else None,
+                    bcoef14[idx] if has_14 else None)
+
+        def _invert_ab(a, b):
+            if a <= 0.0 or b <= 0.0:
+                return 0.0, 0.0
+            factor = 2.0 * a / b
+            return pow(factor, one_sixth), b / (2.0 * factor)
+
+        def _is_modified(a, b, rij, wdij):
+            if a == 0 or b == 0:
+                return a != 0 or b != 0 or (wdij != 0 and rij != 0)
+            return (abs((a - (wdij * rij**12)) / a) > 1e-6 or
+                    abs((b - (2 * wdij * rij**6)) / b) > 1e-6)
+
+        nbfix_by_nb = {}
+        for idx_a, i in enumerate(used_nbs):
+            for j in used_nbs[idx_a:]:
+                ab = _pair_ab(i, j)
+                if ab is None:
+                    continue
+                a, b, a14, b14 = ab
+                if self.combining_rule == 'lorentz':
+                    rij = self.LJ_radius[i] + self.LJ_radius[j]
+                else:
+                    rij = 2.0 * sqrt(self.LJ_radius[i] * self.LJ_radius[j])
+                wdij = sqrt(self.LJ_depth[i] * self.LJ_depth[j])
+                mod_nb = _is_modified(a, b, rij, wdij)
+                mod_14 = False
+                if has_14:
+                    if self.combining_rule == 'lorentz':
+                        rij14 = self.LJ_14_radius[i] + self.LJ_14_radius[j]
+                    else:
+                        rij14 = 2.0 * sqrt(self.LJ_14_radius[i] * self.LJ_14_radius[j])
+                    wdij14 = sqrt(self.LJ_14_depth[i] * self.LJ_14_depth[j])
+                    mod_14 = _is_modified(a14, b14, rij14, wdij14)
+                if not (mod_nb or mod_14):
+                    continue
+                rmin_ij, eps_ij = _invert_ab(a, b)
+                if has_14:
+                    rmin14_ij, eps14_ij = _invert_ab(a14, b14)
+                else:
+                    rmin14_ij = eps14_ij = None
+                nbfix_by_nb[(i, j)] = (rmin_ij, eps_ij, rmin14_ij, eps14_ij)
+                nbfix_by_nb[(j, i)] = (rmin_ij, eps_ij, rmin14_ij, eps14_ij)
+
+        if not nbfix_by_nb:
+            return
+
+        def _ab_equiv(ab1, ab2):
+            if ab1 is None or ab2 is None:
+                return ab1 is ab2
+            for v1, v2 in zip(ab1, ab2):
+                if v1 is None or v2 is None:
+                    if v1 is not v2:
+                        return False
+                elif v1 == 0 and v2 == 0:
+                    continue
+                elif abs(v1 - v2) > 1e-6 * max(abs(v1), abs(v2), 1.0):
+                    return False
+            return True
+
+        for atom in self.atoms:
+            if atom.atom_type is None or atom.atom_type is UnassignedAtomType:
+                continue
+            i = atom.nb_idx - 1
+            if i < 0 or i >= ntypes:
+                continue
+            same_self = all(
+                all(_ab_equiv(_pair_ab(i, u), _pair_ab(i2, u)) for u in used_nbs)
+                for i2 in type_to_nbs[atom.type]
+            )
+            if not same_self:
+                continue
+            for j in used_nbs:
+                if (i, j) not in nbfix_by_nb:
+                    continue
+                rmin_ij, eps_ij, rmin14_ij, eps14_ij = nbfix_by_nb[(i, j)]
+                for other_t in nb_to_types[j]:
+                    if all(_ab_equiv(_pair_ab(i, j), _pair_ab(i, j2))
+                           for j2 in type_to_nbs[other_t]):
+                        atom.atom_type.add_nbfix(
+                            other_t, rmin_ij, eps_ij, rmin14_ij, eps14_ij
+                        )
 
     #===================================================
 

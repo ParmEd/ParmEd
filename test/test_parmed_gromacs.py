@@ -756,6 +756,71 @@ class TestGromacsTop(FileIOTestCase):
             top_test.parameterset.nbfix_types[('opls_136', 'opls_135')],
         )
 
+    def test_amber_nbfix_and_addljtype_to_gromacs(self):
+        """ Test AMBER off-diagonal NBFIX (changeLJPair + addLJType) export to GROMACS .top """
+        from parmed.tools import addLJType, changeLJPair
+
+        # 1. Direct changeLJPair on an AmberParm (both in-memory and reloaded from .prmtop)
+        parm = load_file(get_fn('ash.parm7'), get_fn('ash.rst7'))
+        self.assertFalse(parm.has_NBFIX())
+        changeLJPair(parm, '@CA', '@O', 3.45, 0.18).execute()
+        self.assertTrue(parm.has_NBFIX())
+
+        top_mem = self.get_fn('ash_nbfix_mem.top', written=True)
+        parm.save(top_mem, overwrite=True)
+        gmx_mem = load_file(top_mem)
+        self.assertTrue(gmx_mem.has_NBFIX())
+        ca_t = parm.atoms[8].type
+        o_t = parm.atoms[14].type
+        assert np.allclose(gmx_mem.parameterset.nbfix_types[(ca_t, o_t)], (0.18, 3.45), rtol=1e-5)
+
+        # Reload from saved .prmtop and verify external parameters file as well
+        saved_prmtop = self.get_fn('ash_nbfix_saved.parm7', written=True)
+        parm.save(saved_prmtop, overwrite=True)
+        parm_disk = load_file(saved_prmtop)
+        self.assertTrue(parm_disk.has_NBFIX())
+        top_ext = self.get_fn('ash_nbfix_ext.top', written=True)
+        itp_ext = self.get_fn('ash_nbfix_ff.itp', written=True)
+        gmx_from_disk = gmx.GromacsTopologyFile.from_structure(parm_disk)
+        gmx_from_disk.write(top_ext, parameters=itp_ext)
+        with open(itp_ext) as fh:
+            itp_txt = fh.read()
+        self.assertIn('[ nonbond_params ]', itp_txt)
+        with open(top_ext) as fh:
+            self.assertNotIn('[ nonbond_params ]', fh.read())
+
+        # 2. Subset split via addLJType + changeLJPair sharing the same 4-char AMBER_ATOM_TYPE
+        parm_split = load_file(get_fn('ash.parm7'), get_fn('ash.rst7'))
+        self.assertEqual(parm_split.atoms[1].type, parm_split.atoms[2].type)
+        orig_hc_type = parm_split.atoms[1].type
+        addLJType(parm_split, '@2').execute()
+        changeLJPair(parm_split, '@2', '@O', 3.10, 0.09).execute()
+
+        top_split = self.get_fn('ash_split_nbfix.top', written=True)
+        parm_split.save(top_split, overwrite=True)
+        # Source AmberParm atom.type must remain untouched
+        self.assertEqual(parm_split.atoms[1].type, orig_hc_type)
+        self.assertEqual(parm_split.atoms[2].type, orig_hc_type)
+
+        gmx_split = load_file(top_split)
+        self.assertTrue(gmx_split.has_NBFIX())
+        self.assertNotEqual(gmx_split.atoms[1].type, gmx_split.atoms[2].type)
+        split_t = gmx_split.atoms[1].type
+        untouched_t = gmx_split.atoms[2].type
+        self.assertIn((split_t, o_t), gmx_split.parameterset.nbfix_types)
+        self.assertNotIn((untouched_t, o_t), gmx_split.parameterset.nbfix_types)
+        assert np.allclose(gmx_split.parameterset.nbfix_types[(split_t, o_t)], (0.09, 3.10), rtol=1e-5)
+
+        # 3.Programmatic add_nbfix on AtomType (#917) and filtering out unused atom types (#1415)
+        gmx_prog = load_file(top_mem)
+        gmx_prog.atoms[1].atom_type.add_nbfix('UNUSED_DUMMY_TYPE', 3.0, 0.1)
+        top_prog = self.get_fn('ash_nbfix_prog.top', written=True)
+        gmx_prog.write(top_prog)
+        with open(top_prog) as fh:
+            prog_txt = fh.read()
+        self.assertIn('[ nonbond_params ]', prog_txt)
+        self.assertNotIn('UNUSED_DUMMY_TYPE', prog_txt)
+
     def test_private_functions(self):
         """ Tests private helper functions for GromacsTopologyFile """
         Defaults = gmx.gromacstop._Defaults
