@@ -182,9 +182,12 @@ class TopFromStructureMixin:
         """
         from copy import copy as _copy
         clstop = cls()
+        copied = False
         if copy:
             struct = _copy(struct)
             struct.join_dihedrals()
+            copied = True
+        struct = cls._disambiguate_amber_lj_types(struct, copied)
         clstop.atoms = struct.atoms
         clstop.residues = struct.residues
         clstop.bonds = struct.bonds
@@ -262,6 +265,95 @@ class TopFromStructureMixin:
 
         clstop.parameterset = ParameterSet.from_structure(struct, allow_unequal_duplicates=True)
         return clstop
+
+    @staticmethod
+    def _disambiguate_amber_lj_types(struct, already_copied):
+        """
+        In AMBER topologies (e.g. after ``addLJType``), multiple ``ATOM_TYPE_INDEX``
+        entries can share the same 4-character ``AMBER_ATOM_TYPE`` name while
+        carrying distinct diagonal or off-diagonal (NBFIX) Lennard-Jones rows.
+        Because GROMACS keys ``[ atomtypes ]`` and ``[ nonbond_params ]`` by atom
+        type name, disambiguate colliding names on a copy of ``struct`` so the
+        input ``AmberParm`` is not mutated in place.
+        """
+        from copy import copy as _copy
+        pd = getattr(struct, 'parm_data', None)
+        if (not isinstance(pd, dict) or
+                'NONBONDED_PARM_INDEX' not in pd or
+                'LENNARD_JONES_ACOEF' not in pd or
+                'LENNARD_JONES_BCOEF' not in pd or
+                not getattr(struct, 'LJ_radius', None) or
+                not getattr(struct, 'LJ_depth', None)):
+            return struct
+        ntypes = pd['POINTERS'][0] if 'NTYPES' not in getattr(struct, 'pointers', {}) else struct.pointers['NTYPES']
+        if len(struct.LJ_radius) < ntypes or len(struct.LJ_depth) < ntypes:
+            return struct
+        nbidx = pd['NONBONDED_PARM_INDEX']
+        acoef = pd['LENNARD_JONES_ACOEF']
+        bcoef = pd['LENNARD_JONES_BCOEF']
+        used_nbs = sorted({a.nb_idx - 1 for a in struct.atoms if 1 <= a.nb_idx <= ntypes})
+        if not used_nbs:
+            return struct
+
+        def _nb_sig(i):
+            row = []
+            for u in used_nbs:
+                pos = ntypes * i + u
+                idx = (nbidx[pos] - 1) if pos < len(nbidx) else -1
+                if idx < 0 or idx >= len(acoef) or idx >= len(bcoef) or acoef[idx] is None or bcoef[idx] is None:
+                    row.append((None, None))
+                else:
+                    row.append((round(acoef[idx], 8), round(bcoef[idx], 8)))
+            return (round(struct.LJ_radius[i], 8), round(struct.LJ_depth[i], 8), tuple(row))
+
+        type_sigs = {}
+        for atom in struct.atoms:
+            if 1 <= atom.nb_idx <= ntypes:
+                i = atom.nb_idx - 1
+                type_sigs.setdefault(atom.type, {})[_nb_sig(i)] = atom.nb_idx
+
+        if not any(len(sigs) > 1 for sigs in type_sigs.values()):
+            return struct
+
+        if not already_copied:
+            struct = _copy(struct)
+        existing_names = {a.type for a in struct.atoms}
+        rename_map = {}
+        for orig_type, sig_map in type_sigs.items():
+            if len(sig_map) <= 1:
+                continue
+            first = True
+            for sig, rep_nb in sig_map.items():
+                if first:
+                    rename_map[(orig_type, sig)] = orig_type
+                    first = False
+                else:
+                    cand = f'{orig_type}_{rep_nb}'
+                    suffix = rep_nb
+                    while cand in existing_names:
+                        suffix += 1
+                        cand = f'{orig_type}_{suffix}'
+                    existing_names.add(cand)
+                    rename_map[(orig_type, sig)] = cand
+
+        for atom in struct.atoms:
+            if 1 <= atom.nb_idx <= ntypes:
+                key = (atom.type, _nb_sig(atom.nb_idx - 1))
+                if key in rename_map and rename_map[key] != atom.type:
+                    new_name = rename_map[key]
+                    atom.type = new_name
+                    if atom.atom_type is not None and atom.atom_type is not UnassignedAtomType:
+                        atom.atom_type = _copy(atom.atom_type)
+                        atom.atom_type.name = new_name
+                        atom.atom_type.set_lj_params(
+                            struct.LJ_depth[atom.nb_idx - 1],
+                            struct.LJ_radius[atom.nb_idx - 1],
+                            atom.atom_type.epsilon_14,
+                            atom.atom_type.rmin_14,
+                        )
+        if hasattr(struct, '_populate_nbfix_from_tables'):
+            struct._populate_nbfix_from_tables()
+        return struct
 
 class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormatType):
     """ Class providing a parser and writer for a GROMACS topology file
@@ -1461,18 +1553,25 @@ class GromacsTopologyFile(Structure, TopFromStructureMixin, metaclass=FileFormat
                                   atom_type.epsilon*econv))
                 parfile.write('\n')
             # Nonbonded parameters
-            if not itp and self.has_NBFIX():
-                typemap = dict(self.parameterset.nbfix_types)
-                types_in_system = self.parameterset.atom_types.keys()
-                dest.write('[ nonbond_params ]\n')
+            if not itp and params.nbfix_types:
+                types_in_system = set(params.atom_types.keys())
                 eps_conversion = u.kilocalorie.conversion_factor_to(u.kilojoule)
-                for key, val in typemap.items():
+                used_keys = set()
+                nbfix_lines = []
+                for key, val in params.nbfix_types.items():
+                    if key in used_keys:
+                        continue
                     if key[0] in types_in_system and key[1] in types_in_system:
-                        eps = val[0] # kcal
-                        sig = val[1] # Angstrom
-                        eps *= eps_conversion
-                        sig *= 0.1
-                        dest.write(f'{key[0]} {key[1]} 1 {sig / 2**(1/6)} {eps}\n')
+                        used_keys.add(key)
+                        used_keys.add((key[1], key[0]))
+                        eps = val[0] * eps_conversion
+                        sig = val[1] * 0.1 / 2**(1/6)
+                        nbfix_lines.append(f'{key[0]} {key[1]} 1 {sig} {eps}\n')
+                if nbfix_lines:
+                    parfile.write('[ nonbond_params ]\n')
+                    for line in nbfix_lines:
+                        parfile.write(line)
+                    parfile.write('\n')
             # Print all parameter types unless we asked for inline
             if not itp and parameters != 'inline':
                 if params.bond_types:

@@ -4343,6 +4343,9 @@ def _change_lj_pair(parm, atom_1, atom_2, rmin, eps, c4=None, one_4=False):
     if c4 is not None and not one_4:
         parm.parm_data[f'{key}_CCOEF'][term_idx] = c4
 
+    if hasattr(parm, '_populate_nbfix_from_tables'):
+        parm._populate_nbfix_from_tables()
+
 #+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 
 def _change_c4_atom_type_pair(parm, atom_1, atom_2, c4):
