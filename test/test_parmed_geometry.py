@@ -58,6 +58,28 @@ class TestChemistryGeometry(unittest.TestCase):
                 80.537677791974374
         )
 
+    def test_angle_collinear(self):
+        """ Tests that collinear points do not give a NaN angle """
+        self.assertAlmostEqual(
+                geo.angle([-0.2, -0.4, -0.5], [0, 0, 0], [0.4, 0.8, 1.0]), 180
+        )
+        self.assertAlmostEqual(
+                geo.angle([0.2, 0.4, 0.5], [0, 0, 0], [0.6, 1.2, 1.5]), 0
+        )
+
+    def test_dihedral_planar(self):
+        """ Tests that planar points do not give a NaN torsion angle """
+        self.assertAlmostEqual(
+                geo.dihedral([0.1, -0.1, 0.3], [0, 0, 0], [0.1, 0.1, 0.2],
+                             [0.2, 0, 0.5]),
+                0
+        )
+        self.assertAlmostEqual(
+                abs(geo.dihedral([0.1, -0.1, 0.3], [0, 0, 0], [0.1, 0.1, 0.2],
+                                 [0, 0.2, -0.1])),
+                180
+        )
+
     def test_box_lengths_vectors(self):
         """ Test converting box lengths/angles to vectors and back again """
         a, b, c = geo.box_lengths_and_angles_to_vectors(1, 1, 1, 90, 90, 90)

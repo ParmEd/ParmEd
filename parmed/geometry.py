@@ -269,7 +269,8 @@ def angle(a1, a2, a3):
     v2 = np.array([x2 - x3, y2 - y3, z2 - z3])
     l1 = np.sqrt(np.dot(v1, v1))
     l2 = np.sqrt(np.dot(v2, v2))
-    cosa = np.dot(v1, v2) / (l1 * l2)
+    # Roundoff can push the cosine slightly outside [-1, 1] for collinear atoms
+    cosa = np.clip(np.dot(v1, v2) / (l1 * l2), -1.0, 1.0)
     return np.degrees(np.arccos(cosa))
 
 def dihedral(a1, a2, a3, a4):
@@ -301,7 +302,7 @@ def dihedral(a1, a2, a3, a4):
     # Now find the angle between these cross-products
     l1 = np.sqrt(np.dot(v1xv2, v1xv2))
     l2 = np.sqrt(np.dot(v2xv3, v2xv3))
-    cosa = np.dot(v1xv2, v2xv3) / (l1 * l2)
+    cosa = np.clip(np.dot(v1xv2, v2xv3) / (l1 * l2), -1.0, 1.0)
     if np.dot(v3, v1xv2) <= 0.0 :
         return np.degrees(np.arccos(cosa))
     else :
