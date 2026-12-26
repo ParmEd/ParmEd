@@ -48,12 +48,12 @@ def _iter_atom_pairs(coords, dist, queries, candidates):
     for a in candidates:
         atom_voxel_map[tuple(voxels[a.idx])].add(a)
     for atom in queries:
-        v = voxels[atom.idx]
+        x, y, z = voxels[atom.idx]
         partners = set()
         for ii in range(-1, 2):
             for jj in range(-1, 2):
                 for kk in range(-1, 2):
-                    tup = tuple(v + [ii, jj, kk])
+                    tup = (x + ii, y + jj, z + kk)
                     if tup in atom_voxel_map:
                         partners |= atom_voxel_map[tup]
         partners.discard(atom)
