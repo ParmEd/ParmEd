@@ -63,6 +63,15 @@ class TestStructureAPI(unittest.TestCase):
         pairs = pmd.utils.find_atom_pairs(s, 2.0, {s.atoms[1]})
         self.assertEqual(pairs, [{s.atoms[1]} if i != 1 else set() for i in range(len(s.atoms))])
 
+    def test_find_atom_pairs_view_rows(self):
+        s = self.s
+        s.coordinates = np.zeros((len(s.atoms), 3))
+        view = s.view[::2]
+        # Atom indices refer to the parent, but the view has its own coordinate rows.
+        first = view.atoms[0]
+        pairs = pmd.utils.find_atom_pairs(view, 2.0, {first})
+        self.assertEqual(pairs, [set()] + [{first} for _ in view.atoms[1:]])
+
     @unittest.skipUnless(has_openmm, 'Cannot test without OpenMM')
     def test_gb_assignment(self):
         """ Tests GB parameter assignment """

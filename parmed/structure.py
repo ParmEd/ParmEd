@@ -1012,7 +1012,8 @@ class Structure:
         # an 'assigned' residue (but only the same residue we are part of). One
         # thing this misses is when the head or tail atom is misnamed.
         mindist = math.sqrt(max(STANDARD_BOND_LENGTHS_SQUARED.values()))
-        for atom, partners in _iter_atom_pairs(coords, mindist, unassigned_atoms, unassigned_atoms):
+        queries = ((atom.idx, atom) for atom in unassigned_atoms)
+        for atom, partners in _iter_atom_pairs(coords, mindist, queries, unassigned_atoms):
             for partner in partners:
                 maxdist = STANDARD_BOND_LENGTHS_SQUARED[(
                     atom.atomic_number, partner.atomic_number)]

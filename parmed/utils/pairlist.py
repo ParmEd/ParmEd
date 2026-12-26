@@ -36,19 +36,20 @@ def find_atom_pairs(struct, dist, subset=None):
         raise ValueError('Cannot find pairlist without coordinates')
     if subset is None:
         subset = set(struct.atoms)
-    return [partners for _, partners in _iter_atom_pairs(coords, dist, struct.atoms, subset)]
+    queries = enumerate(struct.atoms)
+    return [partners for _, partners in _iter_atom_pairs(coords, dist, queries, subset)]
 
 
 def _iter_atom_pairs(coords, dist, queries, candidates):
-    """Yield each query atom and its potential partners among the candidates."""
+    """Yield partners for each (coordinate row, atom) query."""
     # Find voxel assignments for each atom -- need to move enclosing box so
     # origin is at lower left
     voxels = np.array((coords - coords.min(axis=0)) / dist, dtype=int)
     atom_voxel_map = defaultdict(set)
     for a in candidates:
         atom_voxel_map[tuple(voxels[a.idx])].add(a)
-    for atom in queries:
-        x, y, z = voxels[atom.idx]
+    for i, atom in queries:
+        x, y, z = voxels[i]
         partners = set()
         for ii in range(-1, 2):
             for jj in range(-1, 2):
