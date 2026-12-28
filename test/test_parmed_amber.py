@@ -2714,6 +2714,32 @@ class TestAmberTitratableResidues(FileIOTestCase):
                        absolute_error=1e-6, spacechar='=,')
         )
 
+    def test_cpin_creation_unordered_resnums(self):
+        """ Test cpin creation when residue numbers are not given in order """
+        import cpinutil
+        parm = self.get_fn('trx.prmtop')
+        ordered = self.get_fn('test.ordered.cpin', written=True)
+        unordered = self.get_fn('test.unordered.cpin', written=True)
+        cpinutil.main(
+            cpinutil.parser.parse_args(
+                ['-igb', '2', '-p', parm, '-resnums', '3,49', '-states', '0,1', '-o', ordered]
+            )
+        )
+        cpinutil.main(
+            cpinutil.parser.parse_args(
+                ['-igb', '2', '-p', parm, '-resnums', '49,3', '-states', '1,0', '-o', unordered]
+            )
+        )
+        with open(ordered) as f:
+            ordered_cpin = f.read()
+        with open(unordered) as f:
+            unordered_cpin = f.read()
+        # Residue 3 is a LYS and residue 49 is a TYR, whichever order they were requested in
+        self.assertEqual(
+            re.findall(r"'Residue: (\w+) +(\d+)'", unordered_cpin), [('LYS', '3'), ('TYR', '49')]
+        )
+        self.assertEqual(ordered_cpin, unordered_cpin)
+
     def test_cein_creation(self):
         """ Test cein creation """
         import ceinutil
