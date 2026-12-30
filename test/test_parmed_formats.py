@@ -2005,6 +2005,24 @@ class TestMol2File(FileIOTestCase):
         self.assertEqual(len(mol3.atoms), 34)
         self.assertEqual(len(mol3.bonds), 35)
 
+    def test_mol2_substructure_fields(self):
+        """Residue subtype, inter-residue bond count and status are distinct MOL2 fields."""
+        struct = Structure()
+        for i, (name, chain) in enumerate([('ALA', 'A'), ('GLY', 'B'), ('SER', 'A'), ('VAL', 'B')]):
+            struct.add_atom(Atom(name='CA', type='C.3'), name, i + 1, chain)
+        for a, b in [(0, 2), (1, 3)]:
+            struct.bonds.append(topologyobjects.Bond(struct.atoms[a], struct.atoms[b]))
+
+        for compress in (False, True):
+            with self.subTest(compress=compress):
+                output = StringIO()
+                formats.Mol2File.write(struct, output, compress_whitespace=compress)
+                records = output.getvalue().split('@<TRIPOS>SUBSTRUCTURE\n')[1].splitlines()
+                self.assertEqual([record.split()[5:] for record in records], [
+                    ['A', 'ALA', '1', 'ROOT'], ['B', 'GLY', '1', 'ROOT'],
+                    ['A', 'SER', '1', 'ROOT'], ['B', 'VAL', '1', 'ROOT'],
+                ])
+
     def test_mol2_multi_write(self):
         """
         Tests writing mol2 file of multi residues from ResidueTemplateContainer
