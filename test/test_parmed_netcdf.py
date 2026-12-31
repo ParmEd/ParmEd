@@ -4,16 +4,37 @@ Tests the NetCDF file parsing capabilities with the different backends
 from random import randint
 import numpy as np
 from parmed import __version__
+from parmed.amber import netcdffiles
 from parmed.amber.netcdffiles import NetCDFTraj, NetCDFRestart
 from parmed import unit as u
 from parmed.utils import PYPY
 from parmed.utils.netcdf import NetCDFFile
 from unittest import skipIf
+from unittest.mock import patch
 from utils import get_fn, FileIOTestCase, TestCaseRelative
 
 @skipIf(PYPY, 'NetCDF parsing does not yet work with pypy')
 class TestNetCDF(FileIOTestCase, TestCaseRelative):
     """ Test NetCDF Functionality """
+
+    def test_trajectory_fallback_uses_64bit_offsets(self):
+        """ The fallback writer uses the Amber trajectory's 64-bit offset format. """
+        filename = self.get_fn('fallback.nc', written=True)
+        with patch.object(netcdffiles, 'nc', None):
+            with self.assertWarns(UserWarning):
+                traj = NetCDFTraj.open_new(filename, 1, box=False, vels=True)
+            traj.add_coordinates([[1.0, 2.0, 3.0]])
+            traj.add_velocities(np.array([[0.1, 0.2, 0.3]]))
+            traj.add_time(0.0)
+            traj.close()
+        with open(filename, 'rb') as f:
+            self.assertEqual(f.read(4), b'CDF\x02')
+        traj = NetCDFTraj.open_old(filename)
+        try:
+            np.testing.assert_allclose(traj.coordinates, [[[1.0, 2.0, 3.0]]])
+            np.testing.assert_allclose(traj.velocities, [[[0.1, 0.2, 0.3]]])
+        finally:
+            traj.close()
 
     def testNetCDF(self):
         """ Test scipy NetCDF parsing """
