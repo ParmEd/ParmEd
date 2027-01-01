@@ -21,7 +21,7 @@ from ..topologyobjects import (Angle, AngleType, Atom, AtomList, AtomType,
                                Bond, BondType, Dihedral, DihedralType,
                                DihedralTypeList, ExtraPoint, Cmap, CmapType)
 from ..vec3 import Vec3
-from .amberformat import AmberFormat
+from .amberformat import AmberFormat, FortranFormat
 from .asciicrd import AmberAsciiRestart
 from .netcdffiles import NetCDFRestart
 
@@ -1536,7 +1536,13 @@ class AmberParm(AmberFormat, Structure):
         data['RESIDUE_LABEL'] = [r.name[:4] for r in self.residues]
         data['RESIDUE_POINTER'] = [r.atoms[0].idx+1 for r in self.residues]
         if 'RESIDUE_NUMBER' in data:
-            data['RESIDUE_NUMBER'] = [r.number for r in self.residues]
+            resnums = [r.number for r in self.residues]
+            data['RESIDUE_NUMBER'] = resnums
+            if (
+                any(n > 9999 or n < -999 for n in resnums)
+                and self.formats['RESIDUE_NUMBER'].itemlen < 8
+            ):
+                self.formats['RESIDUE_NUMBER'] = FortranFormat('10I8')
         if 'RESIDUE_CHAINID' in data:
             data['RESIDUE_CHAINID'] = [res.chain for res in self.residues]
         if 'RESIDUE_ICODE' in data:
