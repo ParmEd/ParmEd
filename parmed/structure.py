@@ -24,7 +24,8 @@ from .topologyobjects import (AcceptorDonor, Angle, Atom, AtomList, Bond, Chiral
                               ThreeParticleExtraPointFrame, TorsionTorsion, TrackedList,
                               TrigonalAngle, TwoParticleExtraPointFrame, UnassignedAtomType,
                               UreyBradley, Link, LocalCoordinatesFrame, QualitativeBondType)
-from .utils import PYPY, find_atom_pairs, tag_molecules
+from .utils import PYPY, tag_molecules
+from .utils.pairlist import _iter_atom_pairs
 from .utils.decorators import needs_openmm
 from .vec3 import Vec3
 from .rdkit import RDKit
@@ -998,8 +999,11 @@ class Structure:
                     unassigned_atoms.add(a)
                     cysteine_sg.add(a)
                     break
+        if not unassigned_atoms:
+            return
         # Can't do distance-based bond determination without coordinates
-        if self.coordinates is None:
+        coords = self.coordinates
+        if coords is None:
             return
         # OK, now go through all atoms that have not been assigned. If an atom
         # has not been assigned, but its residue HAS been assigned, then that
@@ -1008,9 +1012,9 @@ class Structure:
         # an 'assigned' residue (but only the same residue we are part of). One
         # thing this misses is when the head or tail atom is misnamed.
         mindist = math.sqrt(max(STANDARD_BOND_LENGTHS_SQUARED.values()))
-        pairs = find_atom_pairs(self, mindist, unassigned_atoms)
-        for atom in unassigned_atoms:
-            for partner in pairs[atom.idx]:
+        queries = ((atom.idx, atom) for atom in unassigned_atoms)
+        for atom, partners in _iter_atom_pairs(coords, mindist, queries, unassigned_atoms):
+            for partner in partners:
                 maxdist = STANDARD_BOND_LENGTHS_SQUARED[(
                     atom.atomic_number, partner.atomic_number)]
                 if (distance2(atom, partner) < maxdist and atom not in partner.bond_partners):

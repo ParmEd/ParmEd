@@ -37,6 +37,41 @@ class TestStructureAPI(unittest.TestCase):
         s.add_atom(Atom(atomic_number=6), 'GLY', 3, 'B')
         s.add_atom(Atom(atomic_number=6), 'GLY', 3, 'B')
 
+    def test_assign_bonds_from_templates_only(self):
+        s = structure.Structure()
+        s.add_atom(Atom(name='N'), 'ALA', 1)
+        s.add_atom(Atom(name='CA'), 'ALA', 1)
+        with mock.patch.object(structure.Structure, 'coordinates', new_callable=mock.PropertyMock) as coords:
+            s.assign_bonds()
+            coords.assert_not_called()
+        self.assertEqual(s.atoms[0].bond_partners, [s.atoms[1]])
+
+    def test_assign_bonds_with_partial_templates(self):
+        s = structure.Structure()
+        s.add_atom(Atom(name='CA'), 'ALA', 1)
+        s.add_atom(Atom(name='SG'), 'CYS', 2)
+        s.add_atom(Atom(name='SG'), 'CYS', 3)
+        s.coordinates = [[0, 0, 0], [1, 0, 0], [3, 0, 0]]
+        s.assign_bonds()
+        self.assertEqual(s.atoms[1].bond_partners, [s.atoms[2]])
+        self.assertEqual(s.atoms[0].bond_partners, [])
+
+    def test_find_atom_pairs_subset(self):
+        s = self.s
+        s.coordinates = np.zeros((len(s.atoms), 3))
+        # A subset restricts partners, but callers still get a row for every atom.
+        pairs = pmd.utils.find_atom_pairs(s, 2.0, {s.atoms[1]})
+        self.assertEqual(pairs, [{s.atoms[1]} if i != 1 else set() for i in range(len(s.atoms))])
+
+    def test_find_atom_pairs_view_rows(self):
+        s = self.s
+        s.coordinates = np.zeros((len(s.atoms), 3))
+        view = s.view[::2]
+        # Atom indices refer to the parent, but the view has its own coordinate rows.
+        first = view.atoms[0]
+        pairs = pmd.utils.find_atom_pairs(view, 2.0, {first})
+        self.assertEqual(pairs, [set()] + [{first} for _ in view.atoms[1:]])
+
     @unittest.skipUnless(has_openmm, 'Cannot test without OpenMM')
     def test_gb_assignment(self):
         """ Tests GB parameter assignment """
