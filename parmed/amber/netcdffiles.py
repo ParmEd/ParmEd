@@ -388,11 +388,12 @@ class NetCDFTraj(metaclass=FileFormatType):
         self.closed = False
         if mode.startswith('w') and nc is not None:
             self._ncfile = nc.Dataset(fname, mode, format='NETCDF3_64BIT')
+        elif mode.startswith('w'):
+            warnings.warn('Could not find netCDF4 module. Falling back on '
+                          'scipy implementation, which can significantly '
+                          'slow down simulations if used as a reporter')
+            self._ncfile = NetCDFFile(fname, mode, mmap=False, version=2)
         else:
-            if mode.startswith('w'):
-                warnings.warn('Could not find netCDF4 module. Falling back on '
-                              'scipy implementation, which can significantly '
-                              'slow down simulations if used as a reporter')
             self._ncfile = NetCDFFile(fname, mode, mmap=False)
 
     @classmethod
